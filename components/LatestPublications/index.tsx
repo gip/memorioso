@@ -1,26 +1,26 @@
 // The first feed page renders on the server; later pages load on scroll.
 
-import { Suspense, type ReactNode } from 'react'
+import { Suspense } from 'react'
 import { connection } from 'next/server'
 import { libroServiceReadsEnabled } from '@/lib/libro-service/client'
 import { getCachedLatestPublications } from '@/lib/db/publication-cache'
 import { type PublicationFeedKind } from '@/lib/publication-kind'
-import { EmptyState } from '@/components/EmptyState'
-import { RowsSkeleton } from '@/components/PageSkeleton'
-import { PublicationList } from '@/components/PublicationList'
-import { PublicationCard } from './PublicationCard'
+import { FeedExhausted, PublicationCard } from './PublicationCard'
+import { LatestPublicationsLoadMore } from './LoadMore'
 
 type LatestPublicationsProps = {
   /** Publications per page, and therefore how many show on arrival. */
   pageSize?: number
+  className?: string
   type?: PublicationFeedKind
-  empty?: ReactNode
+  showHeading?: boolean
 }
 
 const LatestPublicationsContent = async ({
   pageSize = 5,
+  className,
   type = 'article',
-  empty = 'Nothing has been published yet.',
+  showHeading = true,
 }: LatestPublicationsProps) => {
   // Defer service reads until a request arrives, outside the cached query.
   if (process.env.DATABASE_URL && libroServiceReadsEnabled()) await connection()
@@ -33,27 +33,38 @@ const LatestPublicationsContent = async ({
     ? await getCachedLatestPublications(pageSize + 1, 0, type)
     : []
   const publications = rows.slice(0, pageSize)
+  const hasMore = rows.length > pageSize
 
-  if (publications.length === 0) return <EmptyState>{empty}</EmptyState>
+  // Nothing to show: stay out of the way so the layout collapses cleanly.
+  if (publications.length === 0) return null
 
   return (
-    <div>
-      {publications.map(publication => (
-        <PublicationCard key={publication.id} publication={publication} />
-      ))}
-      {rows.length > pageSize && (
-        <PublicationList
-          endpoint={`/api/publications/latest?type=${type}`}
+    <div className={className}>
+      {showHeading && (
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+          Latest Articles
+        </h2>
+      )}
+      <div className="space-y-3 text-left">
+        {publications.map(publication => (
+          <PublicationCard key={publication.id} publication={publication} />
+        ))}
+      </div>
+      {hasMore ? (
+        <LatestPublicationsLoadMore
           pageSize={pageSize}
+          type={type}
           initialOffset={publications.length}
         />
+      ) : (
+        <FeedExhausted />
       )}
     </div>
   )
 }
 
 export const LatestPublications = (props: LatestPublicationsProps) => (
-  <Suspense fallback={<RowsSkeleton />}>
+  <Suspense fallback={null}>
     <LatestPublicationsContent {...props} />
   </Suspense>
 )

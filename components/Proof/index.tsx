@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
-import { PageHeader } from '@/components/PageHeader'
+import { MemMark } from '@/components/MemMark'
 import { PublicationTimestamp } from '@/components/PublicationTimestamp'
 import { Proof as ProofType, PublicationRecord as PublicationType } from '@/lib/db/objects'
 import { isV2Publication, canonicalStringify, type JsonInput, extractReadableText, LIBRO_WORLD_CHAIN_RPC_URLS } from '@libro/core'
@@ -40,6 +39,7 @@ type Fact = {
 }
 
 type ProofView = {
+  eyebrow: string
   headline: string
   summary: ReactNode
   facts: Fact[]
@@ -141,6 +141,7 @@ const AuthorLink = ({ publication }: { publication: PublicationType }) => (
 
 function buildUnavailableView(publication: PublicationType): ProofView {
   return {
+    eyebrow: 'Proof',
     headline: 'Verification unavailable',
     summary: (
       <>
@@ -204,6 +205,7 @@ console.log(await verifyResponse.json());`
   const contentHash = contentHashFromSignal(proof.signal_text)
 
   return {
+    eyebrow: 'Proof',
     headline: 'Signed by a human',
     summary: (
       <>
@@ -221,7 +223,7 @@ console.log(await verifyResponse.json());`
     ],
     code,
     codeNote:
-      'Recomputes the content hash from the publication text, confirms it matches the hash that was signed, recomputes the signal hash from the signed publication JSON, checks every World ID response is bound to it, then asks World’s verifier.',
+      'Recomputes the content hash from the publication text below, confirms it matches the hash that was signed, recomputes the signal hash from the signed publication JSON, checks every World ID response is bound to it, then asks World’s verifier.',
   }
 }
 
@@ -290,6 +292,7 @@ console.log({ registered, signalHash: expectedSignalHash });`
   const contentHash = contentHashFromSignal(proof.signal_text)
 
   return {
+    eyebrow: 'Proof',
     headline: 'Signed by a human',
     summary: (
       <>
@@ -318,7 +321,7 @@ console.log({ registered, signalHash: expectedSignalHash });`
     ],
     code,
     codeNote:
-      'Recomputes the content hash from the publication text, confirms it matches the hash that was signed, recomputes the signal hash from the signed publication JSON, then asks the registry contract on World Chain whether that hash is registered.',
+      'Recomputes the content hash from the publication text below, confirms it matches the hash that was signed, recomputes the signal hash from the signed publication JSON, then asks the registry contract on World Chain whether that hash is registered.',
   }
 }
 
@@ -408,6 +411,7 @@ if (!registered) {
 console.log({ registered, signer, signalHash: expectedSignalHash });`
 
   return {
+    eyebrow: 'Proof',
     headline: 'Human-authorized agent',
     summary: (
       <>
@@ -446,7 +450,7 @@ const FactRow = ({ fact }: { fact: Fact }) => {
   const display = shorten(fact.value)
 
   return (
-    <div className="flex items-baseline gap-4 py-3">
+    <div className="flex items-baseline gap-4 py-2.5">
       <dt className="w-28 shrink-0 text-sm text-muted-foreground">{fact.label}</dt>
       <dd className="flex min-w-0 items-center gap-1.5 text-sm text-foreground">
         {fact.href ? (
@@ -473,6 +477,7 @@ const FactRow = ({ fact }: { fact: Fact }) => {
 function buildImportView(proof: import('@/types').LibroImportedProof): ProofView {
   const registration = proof.manifest.registration
   return {
+    eyebrow: 'Imported proof',
     headline: registration.authorship_class === 'agent' ? 'Human-authorized agent' : 'Signed by a human',
     summary: 'Libro verified this publication against its original World Chain registration when it was imported.',
     facts: [
@@ -516,27 +521,32 @@ export const Proof = ({
   const scriptFilename = `verify-${publicationId}.mjs`
 
   return (
-    <article>
-      <Link href={publicationHref} className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-4 w-4" />
-        Back to publication
-      </Link>
-      <PageHeader title={view.headline} description={view.summary} />
+    <article className="pb-16 pt-8">
+      <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-blurple">
+        <MemMark size={16} />
+        {view.eyebrow}
+      </div>
 
-      <div className="border-y">
+      <h1 className="spectral mt-3 text-[clamp(28px,5.5vw,36px)] font-semibold leading-[1.15] tracking-tight text-foreground">
+        {view.headline}
+      </h1>
+
+      <p className="mt-3 text-[15.5px] leading-[1.6] text-muted-foreground">{view.summary}</p>
+
+      <div className="mt-7 border-t border-border pt-1">
         <dl className="divide-y divide-border">
-          <div className="flex items-baseline gap-4 py-3">
+          <div className="flex items-baseline gap-4 py-2.5">
             <dt className="w-28 shrink-0 text-sm text-muted-foreground">Publication</dt>
             <dd className="min-w-0 text-sm">
               <Link
                 href={publicationHref}
-                className="line-clamp-2 text-blurple hover:underline"
+                className={`line-clamp-2 font-normal text-blurple hover:underline ${publicationTitle ? '' : 'text-xs'}`}
               >
                 {title}
               </Link>
             </dd>
           </div>
-          <div className="flex items-baseline gap-4 py-3">
+          <div className="flex items-baseline gap-4 py-2.5">
             <dt className="w-28 shrink-0 text-sm text-muted-foreground">Signed</dt>
             <dd className="min-w-0 text-sm text-foreground">
               <PublicationTimestamp date={publication.publication_date} />
@@ -549,17 +559,17 @@ export const Proof = ({
       </div>
 
       {view.code && (
-        <section className="mt-10">
-          <h2 className="text-lg font-semibold">Check it yourself</h2>
+        <section className="mt-9">
+          <h2 className="spectral text-[20px] font-semibold tracking-tight text-foreground">Check it yourself</h2>
           {showSignal ? (
             <>
               {view.codeNote && (
-                <p className="mt-2 text-base leading-relaxed text-muted-foreground">{view.codeNote}</p>
+                <p className="mt-2 text-[14.5px] leading-[1.6] text-muted-foreground">{view.codeNote}</p>
               )}
               <CodeCard code={`${scriptHeader(scriptFilename)}\n\n${view.code}`} filename={scriptFilename} />
             </>
           ) : (
-            <p className="mt-2 text-base leading-relaxed text-muted-foreground">
+            <p className="mt-2 text-[14.5px] leading-[1.6] text-muted-foreground">
               Every hash, signature, and transaction above is public and checkable on
               World Chain. Memorioso hides the runnable snippet until you have local
               access, but Libro’s canonical public API may expose the complete signed body.
@@ -567,6 +577,12 @@ export const Proof = ({
           )}
         </section>
       )}
+
+      <div className="mt-10 flex justify-center">
+        <Link href={publicationHref} className="text-sm text-muted-foreground hover:text-blurple">
+          Back to the publication
+        </Link>
+      </div>
     </article>
   )
 }

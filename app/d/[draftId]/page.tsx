@@ -1,5 +1,4 @@
 import { Draft } from '@/components/Draft'
-import { PageSkeleton } from '@/components/PageSkeleton'
 import { isPublicationKind } from '@/lib/publication-kind'
 import { Suspense } from 'react'
 
@@ -23,7 +22,7 @@ const Page = ({ params, searchParams }: {
   params: Promise<{ draftId: string }>
   searchParams: Promise<{ type?: string; revise?: string; sign?: string }>
 }) => (
-  <Suspense fallback={<PageSkeleton />}>
+  <Suspense fallback={<div>Loading...</div>}>
     <DraftContent params={params} searchParams={searchParams} />
   </Suspense>
 )

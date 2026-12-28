@@ -118,7 +118,7 @@ export function WorldIdReturn() {
     : waiting ? 'Waiting for World App'
     : 'Completing verification'
 
-  return <div>
+  return <main className="mx-auto w-full max-w-md px-4 py-12">
     <PageHeader title={title} description={
       flow?.completed ? <p role="status">{flow.completed.message}</p>
         : error ? <p role="alert">{error}</p>
@@ -133,5 +133,5 @@ export function WorldIdReturn() {
         {error && !canResume ? 'Start again' : 'Return to Memorioso'}
       </Button>}
     </div>
-  </div>
+  </main>
 }

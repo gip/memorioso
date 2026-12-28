@@ -22,7 +22,7 @@ export const CodeCard = ({ code, filename }: { code: string; filename: string })
   }
 
   return (
-    <div className="mt-4 overflow-hidden rounded-lg border">
+    <div className="mt-4 overflow-hidden rounded-lg border border-border">
       <div className="flex items-center justify-between gap-3 bg-muted/50 px-3 py-2">
         <button
           type="button"
@@ -58,7 +58,7 @@ export const CodeCard = ({ code, filename }: { code: string; filename: string })
         </div>
       </div>
       {open && (
-        <pre className="max-h-[26rem] overflow-auto border-t px-3 py-3 font-mono text-xs leading-relaxed text-foreground">
+        <pre className="max-h-[26rem] overflow-auto border-t border-border bg-white px-3 py-3 font-mono text-xs leading-[1.6] text-foreground">
           <code>{code}</code>
         </pre>
       )}

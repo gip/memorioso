@@ -16,7 +16,7 @@ export default function ViewerLink({ origin }: { origin: string }) {
   // Inspect the current origin when viewing a local or preview deployment.
   useEffect(() => setProvider(window.location.origin), [])
   return (
-    <a className="text-blurple hover:underline" href={openshipViewerUrl(provider)}>
+    <a className="underline underline-offset-4" href={openshipViewerUrl(provider)}>
       View system design
     </a>
   )

@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
 import ProjectSummaries from '@/components/Openship/ProjectSummaries'
-import { PageHeader } from '@/components/PageHeader'
 import OpenshipViews from '@/components/Openship'
 import ViewerLink from '@/components/Openship/ViewerLink'
 import { openshipOrigin } from '@/lib/openship/http'
@@ -30,8 +29,8 @@ const HumanView = () => {
     : null
 
   return (
-    <div className="space-y-8">
-      <div className="space-y-3 text-base leading-relaxed text-muted-foreground">
+    <div className="space-y-6">
+      <div className="space-y-3 text-[15px] leading-relaxed text-muted-foreground sm:text-base">
         <p>
           This is {manifest.project.name}&apos;s OpenShip page. OpenShip is a public interface for
           understanding, reproducing, and improving a running project from the project&apos;s own
@@ -44,27 +43,27 @@ const HumanView = () => {
       </div>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-semibold">Project</h2>
-        <p className="text-base font-medium text-foreground">
+        <h2 className="text-sm font-medium text-foreground">Project</h2>
+        <p className="text-[15px] font-medium text-foreground sm:text-base">
           {manifest.project.name}
         </p>
         <ProjectSummaries project={manifest.project} />
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-semibold">Start here</h2>
-        <p className="text-base leading-relaxed text-muted-foreground">
+        <h2 className="text-sm font-medium text-foreground">Start here</h2>
+        <p className="text-[15px] leading-relaxed text-muted-foreground sm:text-base">
           An unfamiliar agent should first fetch{' '}
           <a
             href="/.well-known/openship.json"
-            className="text-blurple hover:underline"
+            className="underline decoration-border underline-offset-4 transition-colors hover:text-blurple"
           >
             discovery
           </a>{' '}
           and then fetch and read{' '}
           <a
             href={OPENSHIP_ENDPOINTS.skill}
-            className="text-blurple hover:underline"
+            className="underline decoration-border underline-offset-4 transition-colors hover:text-blurple"
           >
             agent.skill
           </a>{' '}
@@ -72,9 +71,9 @@ const HumanView = () => {
         </p>
       </section>
 
-      <section className="rounded-lg border bg-muted/50 p-4" aria-label="This build">
+      <section className="rounded-xl border bg-muted/30 p-3.5 sm:p-4" aria-label="This build">
         <p className="text-xs font-medium text-foreground">This build</p>
-        <dl className="mt-2 space-y-1 text-xs text-muted-foreground">
+        <dl className="mt-2 space-y-1 text-xs text-muted-foreground sm:text-xs">
           {commit ? (
             <div className="flex gap-2">
               <dt className="w-20 shrink-0">Commit</dt>
@@ -106,40 +105,40 @@ const HumanView = () => {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-semibold">Sources</h2>
-        <p className="text-base leading-relaxed text-muted-foreground">
+        <h2 className="text-sm font-medium text-foreground">Sources</h2>
+        <p className="text-[15px] leading-relaxed text-muted-foreground sm:text-base">
           {OPENSHIP_CAPABILITY_DESCRIPTIONS.sources}
         </p>
         <ul className="space-y-1 text-sm leading-relaxed text-muted-foreground">
-          <li><a className="text-blurple hover:underline" href={OPENSHIP_ENDPOINTS.manifest}>Manifest</a> — authoritative file metadata and snapshot digest.</li>
-          <li><a className="text-blurple hover:underline" href={OPENSHIP_ENDPOINTS.bundle}>Bundle</a> — every declared file and its encoded content.</li>
-          <li><a className="text-blurple hover:underline" href={OPENSHIP_ENDPOINTS.file}>File template</a> — exact raw content for a manifest path.</li>
-          <li><a className="text-blurple hover:underline" href={OPENSHIP_ENDPOINTS.archive}>Archive</a> — the complete declared file set.</li>
-          <li><a className="text-blurple hover:underline" href={OPENSHIP_ENDPOINTS.instructions}>Project instructions</a> — Memorioso-specific retrieval and verification guidance.</li>
-          {mcp ? <li><a className="text-blurple hover:underline" href={mcp}>MCP binding</a> — public Sources tool and resources.</li> : null}
+          <li><a className="underline underline-offset-4" href={OPENSHIP_ENDPOINTS.manifest}>Manifest</a> — authoritative file metadata and snapshot digest.</li>
+          <li><a className="underline underline-offset-4" href={OPENSHIP_ENDPOINTS.bundle}>Bundle</a> — every declared file and its encoded content.</li>
+          <li><a className="underline underline-offset-4" href={OPENSHIP_ENDPOINTS.file}>File template</a> — exact raw content for a manifest path.</li>
+          <li><a className="underline underline-offset-4" href={OPENSHIP_ENDPOINTS.archive}>Archive</a> — the complete declared file set.</li>
+          <li><a className="underline underline-offset-4" href={OPENSHIP_ENDPOINTS.instructions}>Project instructions</a> — Memorioso-specific retrieval and verification guidance.</li>
+          {mcp ? <li><a className="underline underline-offset-4" href={mcp}>MCP binding</a> — public Sources tool and resources.</li> : null}
         </ul>
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-lg font-semibold">Systems</h2>
-        <p className="text-base leading-relaxed text-muted-foreground">
+        <h2 className="text-sm font-medium text-foreground">Systems</h2>
+        <p className="text-[15px] leading-relaxed text-muted-foreground sm:text-base">
           {OPENSHIP_CAPABILITY_DESCRIPTIONS.systems} The design describes Memorioso, Libro,
           clients, and verification. It describes supported
           configurations, including legacy paths, rather than live service health.
         </p>
         <ul className="space-y-1 text-sm leading-relaxed text-muted-foreground">
           <li><ViewerLink origin={openshipOrigin()} /> — explore the architecture and sources on openship.dev.</li>
-          <li><a className="text-blurple hover:underline" href={OPENSHIP_ENDPOINTS.systems}>Systems JSON</a> — the self-contained OpenShip Systems 2.0 document.</li>
+          <li><a className="underline underline-offset-4" href={OPENSHIP_ENDPOINTS.systems}>Systems JSON</a> — the self-contained OpenShip Systems 2.0 document.</li>
         </ul>
       </section>
       <section className="space-y-2">
-        <h2 className="text-lg font-semibold">Skills</h2>
-        <p className="text-base leading-relaxed text-muted-foreground">
+        <h2 className="text-sm font-medium text-foreground">Skills</h2>
+        <p className="text-[15px] leading-relaxed text-muted-foreground sm:text-base">
           {OPENSHIP_CAPABILITY_DESCRIPTIONS.skills}
         </p>
         <ul className="space-y-1 text-sm leading-relaxed text-muted-foreground">
-          <li><a className="text-blurple hover:underline" href={OPENSHIP_ENDPOINTS.skills}>Skills catalog</a> — the complete portable Libro skill and its references.</li>
-          <li><a className="text-blurple hover:underline" href="/openship/file/libro/skill/SKILL.md">Build with Libro MCP</a> — read the integration guide.</li>
+          <li><a className="underline underline-offset-4" href={OPENSHIP_ENDPOINTS.skills}>Skills catalog</a> — the complete portable Libro skill and its references.</li>
+          <li><a className="underline underline-offset-4" href="/openship/file/libro/skill/SKILL.md">Build with Libro MCP</a> — read the integration guide.</li>
         </ul>
       </section>
 
@@ -149,27 +148,33 @@ const HumanView = () => {
 
 const AgentView = () => (
   <div className="space-y-3">
-    <p className="text-base leading-relaxed text-muted-foreground">
+    <p className="text-[15px] leading-relaxed text-muted-foreground sm:text-base">
       This is what an agent reads. It is served verbatim at{' '}
       <a
         href="/openship/agent.txt"
-        className="text-blurple hover:underline"
+        className="underline decoration-border underline-offset-4 transition-colors hover:text-blurple"
       >
         /openship/agent.txt
       </a>
       .
     </p>
-    <pre className="overflow-x-auto rounded-lg border bg-muted/50 p-4 font-mono text-xs leading-relaxed">
+    <pre className="overflow-x-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs leading-relaxed sm:text-xs">
       {buildOpenshipInstructions(openshipOrigin())}
     </pre>
   </div>
 )
 
 const Page = () => (
-  <main className="py-8 lg:py-10">
+  <main className="py-6 sm:py-10 lg:py-12">
     <div className="max-w-2xl">
-      <PageHeader title="This site ships its own source" />
-      <OpenshipViews human={<HumanView />} agent={<AgentView />} />
+      <p className="text-xs font-medium uppercase tracking-[0.16em] text-blurple">OpenShip</p>
+      <h1 className="spectral mt-2 text-3xl font-semibold leading-tight sm:text-4xl">
+        This site ships its own source.
+      </h1>
+
+      <div className="mt-5 sm:mt-7">
+        <OpenshipViews human={<HumanView />} agent={<AgentView />} />
+      </div>
     </div>
   </main>
 )

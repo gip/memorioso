@@ -1,27 +1,32 @@
 import Link from 'next/link'
+import { HomeDrafts } from '@/components/HomeDrafts'
 import { LatestPublications } from '@/components/LatestPublications'
-import { PageHeader } from '@/components/PageHeader'
-import { Button } from '@/components/ui/button'
 
 const Page = () => (
-  <>
-    <PageHeader
-      title={<em>For Human Creativity</em>}
-      description="Publish writing that anyone can verify was signed by a real person."
-    />
-    <div className="flex flex-wrap gap-2">
-      <Button asChild><Link href="/d/new">Start writing</Link></Button>
-      <Button variant="ghost" asChild><Link href="/how-it-works">How it works</Link></Button>
-    </div>
-
-    <section aria-labelledby="latest-heading" className="mt-12">
-      <div className="flex items-baseline justify-between gap-4 border-b pb-3">
-        <h2 id="latest-heading" className="text-lg font-semibold">Latest articles</h2>
-        <Link href="/latest" className="text-sm text-blurple hover:underline">See all</Link>
-      </div>
-      <LatestPublications pageSize={5} />
+  <main className="w-full min-w-0 py-8">
+    <section className="spectral mx-auto w-full rounded-lg px-8 py-7 text-center text-lg leading-relaxed text-foreground sm:px-12">
+      <h1 className="text-3xl font-semibold italic leading-tight">For Human Creativity</h1>
+      <p className="mt-4 text-foreground">
+        A protocol to protect and preserve human-created texts, stories, novels,
+        publications, articles, pictures, and more.
+      </p>
+      <p className="mt-3 text-foreground">
+        Memorioso leverages World Network&apos;s{' '}
+        <Link
+          href="https://whitepaper.world.org/#proof-of-human-(poh)"
+          className="text-blurple hover:underline"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Proof of Human (PoH)
+        </Link>{' '}
+        to ensure that all users are real humans.
+      </p>
     </section>
-  </>
+
+    <HomeDrafts />
+    <LatestPublications className="mt-8" pageSize={5} />
+  </main>
 )
 
 export default Page

@@ -2,10 +2,9 @@ import { redirect } from 'next/navigation'
 import { Suspense } from 'react'
 
 import { Activity } from '@/components/Activity'
-import { PageSkeleton } from '@/components/PageSkeleton'
 import { getAuthenticatedUser } from '@/lib/auth-user'
 
-export const metadata = { title: 'Drafts · Memorioso' }
+export const metadata = { title: 'Your activity · Memorioso' }
 
 async function ActivityContent() {
   const user = await getAuthenticatedUser()
@@ -16,7 +15,7 @@ async function ActivityContent() {
 
 export default function ActivityPage() {
   return (
-    <Suspense fallback={<PageSkeleton />}>
+    <Suspense fallback={<div>Loading...</div>}>
       <ActivityContent />
     </Suspense>
   )

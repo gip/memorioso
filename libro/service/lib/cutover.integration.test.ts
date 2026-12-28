@@ -17,14 +17,15 @@ const test = vi.hoisted(() => {
 })
 vi.mock('./session', async (original) => ({ ...await original<object>(), browserIdentityId: async () => test.identity }))
 vi.mock('./chain', async (original) => ({ ...await original<object>(),
-  verifyHumanRegistration: test.verifyHuman, verifyAgentRegistration: test.verifyAgent, verifyAgentRevocation: test.verifyRevoke,
+  verifyHandleClaim: async () => true, verifyHumanRegistration: test.verifyHuman, verifyAgentRegistration: test.verifyAgent, verifyAgentRevocation: test.verifyRevoke,
   relayRegistration: test.relay, waitForRegistration: test.wait,
 }))
 vi.mock('./handle-claims', async original => ({ ...await original<object>(), signingHandleClaim: async () => null }))
 import { pool } from './db'
 import { cleanupAbandonedChallenges, createHumanChallenge, getSigningChallenge, publicationStatus } from './human-publications'
 import { finalizeSigning, prepareSigning, signingContext, recordWalletSubmission, relaySigning } from './human-signing'
-import { createAgentRegistrationChallenge, finalizeAgentSigning } from './agent-registrations'
+import { createHandleClaimChallenge, handleClaimContext, prepareHandleSigning, recordHandleSubmission, relayHandleSigning, finalizeHandleSigning } from './handle-claims'
+import { createAgentRegistrationChallenge, agentSigningContext, prepareAgentSigning, recordAgentSubmission, relayAgentSigning, finalizeAgentSigning } from './agent-registrations'
 import { revokeAgent } from './agent-revocation'
 import { authenticateBearer, assertPrincipalScope, exchangeAuthorizationCode, issueAuthorizationCode, type OAuthPrincipal } from './oauth'
 import { POST as mcp } from '../app/mcp/route'
@@ -235,6 +236,44 @@ describe.skipIf(!test.url)('Libro cutover with Postgres', () => {
     await expect(signingContext(new Request('https://libro.test'), item.capability)).rejects.toMatchObject({ code: 'IDENTITY_MISMATCH' })
     await pool.query("UPDATE libro_publish_challenges SET expires_at = CURRENT_TIMESTAMP - INTERVAL '1 hour'")
     await expect(getSigningChallenge(item.capability)).rejects.toMatchObject({ code: 'INVALID_CAPABILITY' })
+  })
+
+  it.each(['handle', 'agent'])('resumes a pending %s wallet operation only for its owner', async kind => {
+    const handle = kind === 'handle'
+    const item = handle ? await createHandleClaimChallenge(principal) : await createAgentRegistrationChallenge({
+      principal, controllerAddress: `0x${'2'.repeat(40)}`, agentAddress: `0x${'3'.repeat(40)}`,
+      expiresAt: new Date(Date.now() + 3600000).toISOString(),
+    })
+    const capability = new URL(item.signingUrl!).pathname.split('/').pop()!
+    const context = handle ? handleClaimContext : agentSigningContext
+    const save = handle ? recordHandleSubmission : recordAgentSubmission
+    const relay = handle ? relayHandleSigning : relayAgentSigning
+    const prepare = handle ? prepareHandleSigning : prepareAgentSigning
+    const finalize = (userOpHash?: string) => handle ? finalizeHandleSigning(capability, hash('c'), userOpHash)
+      : finalizeAgentSigning(capability, { transactionHash: hash('c'), userOpHash })
+    const table = handle ? 'libro_handle_claim_requests' : 'libro_agent_registrations'
+    const conflict = { code: 'SUBMISSION_CONFLICT' }
+    await expect(save(capability, hash('b'))).rejects.toMatchObject(conflict)
+    await pool.query(`UPDATE ${table} SET transaction = '{"chainId":480}'`)
+    test.identity = randomUUID()
+    await expect(save(capability, hash('b'))).rejects.toMatchObject({ code: 'IDENTITY_MISMATCH' })
+    test.identity = principal.identityId
+    await save(capability, hash('B'))
+    await save(capability, hash('b'))
+    await expect(save(capability, hash('a'))).rejects.toMatchObject(conflict)
+    await expect(relay(capability)).rejects.toMatchObject(conflict)
+    expect(test.relay).not.toHaveBeenCalled()
+    const prepared = { transaction: { chainId: 480 }, userOpHash: hash('b') }
+    expect(await context(new Request('https://libro.test'), capability)).toMatchObject({ prepared })
+    expect(await prepare(capability, null)).toMatchObject(prepared)
+    await expect(finalize(hash('a'))).rejects.toMatchObject(conflict)
+    expect((await pool.query('SELECT * FROM libro_registry_handle_claims')).rows).toHaveLength(0)
+    await Promise.all([finalize(), finalize()])
+    await finalize()
+    await expect(save(capability, hash('a'))).rejects.toMatchObject(conflict)
+    expect((await pool.query(`SELECT user_op_hash, transaction_hash FROM ${table}`)).rows)
+      .toEqual([{ user_op_hash: hash('b'), transaction_hash: hash('c') }])
+    expect((await pool.query('SELECT * FROM libro_registry_handle_claims')).rows).toHaveLength(1)
   })
 
   it('checks a prepared v1 agent registration against its stored registry after upgrade', async () => {

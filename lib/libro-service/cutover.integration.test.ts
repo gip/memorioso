@@ -19,6 +19,9 @@ vi.mock('@/lib/libro-service/client', async original => ({
   createServiceHumanPublication: test.challenge, getServicePublication: test.record,
 }))
 vi.mock('@/lib/publication-revisions', () => ({ getRevisionSource: test.revision, PublicationRevisionError: class extends Error {} }))
+import { POST as claim } from '@/app/api/libro/handle-claim/route'
+import { PUT as saveAgent } from '@/app/api/libro/agent-registration/[registrationId]/submission/route'
+import { PUT as prepareAgent } from '@/app/api/libro/agent-registration/[registrationId]/prepare/route'
 import { POST as saveDraft } from '@/app/api/draft/route'
 import { POST as publishContext } from '@/app/api/world-id/publish-context/route'
 import { cleanupFinishedPublishChallenges, getLockedDraftForPublish } from '@/lib/publish-validation'
@@ -45,6 +48,41 @@ describe.skipIf(!test.url)('Memorioso cutover with Postgres',()=>{
     await pool.query(`INSERT INTO authors (id,"userId",name,handle) VALUES ($1,$2,'Ada','ada')`,[authorId,test.user.id])
   })
   afterAll(async()=>{await pool.end();await admin.query(`DROP SCHEMA ${test.schema} CASCADE`);await admin.end()})
+  it('recovers legacy claims and agent registrations and retires both submission paths after cutover', async () => {
+    const capability = randomUUID()
+    const registrationId = randomUUID()
+    const params = Promise.resolve({ registrationId })
+    const registry = '0x' + '2'.repeat(40)
+    const hash = '0x' + 'b'.repeat(64)
+    const post = (body: object) => new NextRequest('https://memorioso.test/', { method: 'POST', body: JSON.stringify(body) })
+    const handle = (tool: string, userOpHash?: string) => claim(post({ tool, capability, userOpHash }))
+    const agent = (userOpHash: string) => saveAgent(post({ userOpHash }), { params })
+    expect((await handle('handle_signing_submission', hash)).status).toBe(410)
+    expect((await agent(hash)).status).toBe(410)
+    vi.stubEnv('LIBRO_SERVICE_WRITES_ENABLED', '0')
+    vi.stubEnv('NEXT_PUBLIC_LIBRO_V1_REGISTRY_ADDRESS', '0x' + '1'.repeat(40))
+    vi.stubEnv('NEXT_PUBLIC_LIBRO_V2_REGISTRY_ADDRESS', registry)
+    vi.stubEnv('WORLD_ID_RP_ID', 'rp_0000000000000001')
+    try {
+      await pool.query(`INSERT INTO libro_handle_claim_requests (id,"userId",handle,registry_address,signal_hash,transaction)
+        VALUES ($1,$2,'ada',$3,'signal','{}')`, [capability, test.user.id, registry])
+      await pool.query(`INSERT INTO libro_agent_registrations
+        (id,"userId","authorId",registration_hash,handle_hash,session_commitment,controller_address,agent_address,
+         scope,valid_from,expires_at,nonce,signal,signal_hash,payload,chain_id,registry_address,transaction)
+        VALUES ($1,$2,$3,'reg','handle','session','controller','agent',1,now(),now()+interval '1 hour',
+          'nonce','signal','hash','{}',480,$4,'{}')`, [registrationId, test.user.id, authorId, registry])
+      for (const submit of [(value: string) => handle('handle_signing_submission', value), agent]) {
+        expect((await submit('invalid')).status).toBe(400)
+        expect((await submit(hash)).status).toBe(200)
+        expect((await submit(hash)).status).toBe(200)
+        expect((await submit('0x' + 'a'.repeat(64))).ok).toBe(false)
+      }
+      expect(await (await handle('handle_signing_context')).json()).toMatchObject({ prepared: { userOpHash: hash } })
+      expect(await (await handle('handle_signing_relay')).json()).toMatchObject({ message: expect.stringContaining('pending') })
+      expect(await (await prepareAgent(post({}), { params })).json()).toMatchObject({ userOpHash: hash, registrationId })
+    } finally { vi.unstubAllEnvs() }
+  })
+
   it.each([false, true])('saves and prepares a draft against real SQL (revision=%s)', async revision => {
     const draftId = randomUUID()
     const predecessor = revision ? '321' : null

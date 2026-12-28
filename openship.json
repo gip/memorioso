@@ -343,6 +343,9 @@
       "path": "app/api/libro/agent-registration/[registrationId]/revoke/route.ts"
     },
     {
+      "path": "app/api/libro/agent-registration/[registrationId]/submission/route.ts"
+    },
+    {
       "path": "app/api/libro/agent-registration/route.ts"
     },
     {
@@ -886,6 +889,9 @@
       "path": "lib/db/migrations/027_publication_recovery.sql"
     },
     {
+      "path": "lib/db/migrations/028_handle_wallet_submission.sql"
+    },
+    {
       "path": "lib/db/objects.test.ts"
     },
     {
@@ -989,6 +995,9 @@
     },
     {
       "path": "lib/libro-service/wallet-receipt.ts"
+    },
+    {
+      "path": "lib/libro-service/wallet-submission.ts"
     },
     {
       "path": "lib/libro/__tests__/client.test.ts"
@@ -1403,6 +1412,9 @@
     },
     {
       "path": "libro/service/db/migrations/007_publication_recovery.sql"
+    },
+    {
+      "path": "libro/service/db/migrations/008_handle_wallet_submission.sql"
     },
     {
       "path": "libro/service/db/schema.sql"

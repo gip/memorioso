@@ -61,7 +61,8 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     }
     const { rows } = await client.query(
       `SELECT id, registration_hash, handle_hash, controller_address, agent_address,
-        scope, valid_from, expires_at, finalized_at, revoked_at, created_at, registry_address
+        scope, valid_from, expires_at, finalized_at, revoked_at, created_at, registry_address,
+        (transaction IS NOT NULL AND finalized_at IS NULL AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP) AS resumable
        FROM libro_agent_registrations
        WHERE "authorId" = $1 AND "userId" = $2
        ORDER BY created_at DESC`,

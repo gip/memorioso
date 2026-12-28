@@ -599,3 +599,5 @@ CREATE UNIQUE INDEX idx_libro_finalized_draft_version
   ON libro_publish_registrations ("draftId", draft_version) NULLS NOT DISTINCT
   WHERE finalized_at IS NOT NULL;
 DROP INDEX idx_libro_publish_registrations_one_finalized_draft;
+
+ALTER TABLE libro_handle_claim_requests ADD COLUMN user_op_hash VARCHAR(66);

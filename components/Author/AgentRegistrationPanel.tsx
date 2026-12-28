@@ -9,6 +9,7 @@ import {
 } from '@worldcoin/idkit'
 import { useUserOperationReceipt } from '@worldcoin/minikit-react'
 import { createLibroPublicClient } from '@libro/core'
+import { submitPreparedSigning } from '@/lib/libro-service/wallet-submission'
 import { ClaimClient } from '@/components/Libro/ClaimClient'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -20,6 +21,7 @@ import type { AgentRegistrationTransaction } from '@/lib/libro/agent'
 import { useWorldIdAuth } from '@/lib/world-id/client-auth'
 
 type AgentRegistrationRow = {
+  resumable?: boolean
   requiresV2Authorization?: boolean
   id: string
   registration_hash: string
@@ -44,6 +46,8 @@ type PrepareResponse =
   | {
       success: true
       registrationId: string
+      userOpHash?: string
+      transactionHash?: string
       transaction: AgentRegistrationTransaction
     }
   | {
@@ -137,14 +141,16 @@ export function AgentRegistrationPanel({ authorId }: { authorId: string }) {
     }
   }
 
-  const handleWorldIdResult = async (idkitResult: IDKitResultSession) => {
-    if (!context) {
-      throw new Error('Agent registration context is missing')
-    }
+  const handleWorldIdResult = async (result: IDKitResultSession) => {
+    if (!context) throw new Error('Agent registration context is missing')
+    await completeRegistration(context.registrationId, result)
+  }
 
+  const completeRegistration = async (registrationId: string, idkitResult?: IDKitResultSession) => {
+    setIsBusy(true)
     try {
       setMessage('Preparing on-chain agent registration')
-      const prepareRaw = await fetch(`/api/libro/agent-registration/${context.registrationId}/prepare`, {
+      const prepareRaw = await fetch(`/api/libro/agent-registration/${registrationId}/prepare`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ idkitResult }),
@@ -154,14 +160,27 @@ export function AgentRegistrationPanel({ authorId }: { authorId: string }) {
         throw new Error(prepareResponse.message || 'Failed to prepare agent registration')
       }
 
-      setMessage('Confirming sponsored registration in World App')
-      const { userOpHash } = await sendLibroRegistrationTransaction(prepareResponse.transaction)
-
-      setMessage('Waiting for on-chain registration')
-      const { transactionHash } = await pollUserOperationReceipt(userOpHash)
+      const { userOpHash, transactionHash } = await submitPreparedSigning(registrationId, prepareResponse, {
+        save: async hash => {
+          const response = await fetch(`/api/libro/agent-registration/${registrationId}/submission`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ userOpHash: hash }),
+          })
+          if (!response.ok) throw new Error('Could not save wallet submission. Resume this registration to retry.')
+        },
+        send: async () => {
+          setMessage('Confirming sponsored registration in World App')
+          return (await sendLibroRegistrationTransaction(prepareResponse.transaction)).userOpHash
+        },
+        wait: async hash => {
+          setMessage('Waiting for on-chain registration')
+          return (await pollUserOperationReceipt(hash)).transactionHash
+        },
+      })
 
       setMessage('Finalizing agent registration')
-      const finalizeRaw = await fetch(`/api/libro/agent-registration/${context.registrationId}/finalize`, {
+      const finalizeRaw = await fetch(`/api/libro/agent-registration/${registrationId}/finalize`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ userOpHash, transactionHash }),
@@ -178,7 +197,8 @@ export function AgentRegistrationPanel({ authorId }: { authorId: string }) {
       await loadRegistrations()
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Failed to register agent')
-      throw error
+      await loadRegistrations().catch(() => {})
+      if (idkitResult) throw error
     } finally {
       setIsBusy(false)
     }
@@ -269,6 +289,11 @@ export function AgentRegistrationPanel({ authorId }: { authorId: string }) {
                 {registration.revoked_at ? ' · revoked' : registration.finalized_at ? ' · active' : ' · pending'}
               </div>
             </div>
+            {registration.resumable && (
+              <Button variant="outline" size="sm" onClick={() => completeRegistration(registration.id)} disabled={isBusy}>
+                Resume registration
+              </Button>
+            )}
             {!registration.revoked_at && registration.finalized_at && (
               <Button variant="outline" size="sm" onClick={() => revokeAgent(registration.id)} disabled={isBusy}>
                 Revoke

@@ -12,6 +12,10 @@ import { sendRelayedLibroRegistration, waitForRelayedLibroRegistration } from '.
 export async function ensureLocalHandleClaim(user: AuthenticatedUser, database: Pick<import('pg').PoolClient, 'query'> = pool) {
   const config = getLibroServerConfig()
   if (!user.handle) throw new Error('Choose a handle before publishing')
+  const signal = `libro-handle-claim-v1:${user.handle}`
+  const pending = await database.query(`SELECT id, user_op_hash, transaction_hash FROM libro_handle_claim_requests WHERE "userId" = $1 AND handle = $2
+    AND registry_address = $3 AND finalized_at IS NULL ORDER BY created_at DESC LIMIT 1`, [user.id, user.handle, config.registryAddress])
+  if (pending.rows[0]?.user_op_hash || pending.rows[0]?.transaction_hash) return { capability: pending.rows[0].id as string, signal }
   const bindings = await Promise.allSettled(config.rpcUrls.map(async url => {
     const rpc = createPublicClient({ transport: http(url, { timeout: 5000, retryCount: 0 }) })
     if (await rpc.getChainId() !== 480) throw new Error('Wrong chain')
@@ -26,9 +30,6 @@ export async function ensureLocalHandleClaim(user: AuthenticatedUser, database: 
     if (claimed !== commitment) throw new Error('The handle belongs to another World ID session')
     return null
   }
-  const signal = `libro-handle-claim-v1:${user.handle}`
-  const pending = await database.query(`SELECT id FROM libro_handle_claim_requests WHERE "userId" = $1 AND handle = $2
-    AND registry_address = $3 AND finalized_at IS NULL ORDER BY created_at DESC LIMIT 1`, [user.id, user.handle, config.registryAddress])
   if (pending.rows[0]) return { capability: pending.rows[0].id as string, signal }
   const capability = randomUUID()
   await database.query(`INSERT INTO libro_handle_claim_requests (id,"userId",handle,registry_address,signal_hash) VALUES ($1,$2,$3,$4,$5)`,
@@ -44,15 +45,16 @@ export async function localHandleClaim(user: AuthenticatedUser, tool: string, ar
     if (!row || row.handle !== user.handle) throw new Error('Handle claim not found')
     const config = getLibroServerConfig()
     if (config.registryAddress !== row.registry_address) throw new Error('Handle claim targets a different registry')
+    const prepared = { requestId: row.id, transaction: row.transaction, transactionHash: row.transaction_hash, userOpHash: row.user_op_hash }
     let output: unknown
     if (tool === 'handle_signing_context') {
-      if (row.transaction) { await client.query('COMMIT'); return { prepared: { requestId: row.id, transaction: row.transaction, transactionHash: row.transaction_hash } } }
+      if (row.transaction) { await client.query('COMMIT'); return { prepared } }
       const world = getWorldIdServerConfig()
       const rpContext = createRpContext(world)
       await client.query('UPDATE libro_handle_claim_requests SET nonce = $2, expires_at = to_timestamp($3) WHERE id = $1', [row.id, rpContext.nonce, rpContext.expires_at])
       output = { appId: world.appId, environment: world.environment, rpContext, existingSessionId: user.worldIdSessionId, signal: `libro-handle-claim-v1:${row.handle}` }
     } else if (tool === 'handle_signing_prepare') {
-      if (row.transaction) output = { requestId: row.id, transaction: row.transaction, transactionHash: row.transaction_hash }
+      if (row.transaction) output = prepared
       else {
         if (!row.nonce || new Date(row.expires_at).getTime() <= Date.now()) throw new Error('Handle claim context expired')
         const world = getWorldIdServerConfig()
@@ -64,10 +66,19 @@ export async function localHandleClaim(user: AuthenticatedUser, tool: string, ar
         await client.query('UPDATE libro_handle_claim_requests SET transaction = $2 WHERE id = $1', [row.id, transaction])
         output = { requestId: row.id, transaction }
       }
+    } else if (tool === 'handle_signing_submission') {
+      if (typeof args.userOpHash !== 'string' || !/^0x[0-9a-f]{64}$/i.test(args.userOpHash)) throw new Error('Invalid user operation hash')
+      const userOpHash = args.userOpHash.toLowerCase()
+      if (!row.transaction || row.finalized_at || row.transaction_hash || (row.user_op_hash && row.user_op_hash !== userOpHash)) {
+        throw new Error('Cannot replace a submitted operation')
+      }
+      await client.query('UPDATE libro_handle_claim_requests SET user_op_hash = $2 WHERE id = $1', [row.id, userOpHash])
+      output = { userOpHash }
     } else if (tool === 'handle_signing_relay') {
       if (!row.transaction) throw new Error('Handle claim is not prepared')
       let transactionHash = row.transaction_hash as Hex | null
       if (!transactionHash) {
+        if (row.user_op_hash) throw new Error('Resume the pending World wallet operation')
         await client.query('SELECT pg_advisory_xact_lock($1)', [480001])
         transactionHash = await sendRelayedLibroRegistration(row.transaction, config, getLibroRelayerConfig())
         await client.query('UPDATE libro_handle_claim_requests SET transaction_hash = $2 WHERE id = $1', [row.id, transactionHash])
@@ -79,6 +90,7 @@ export async function localHandleClaim(user: AuthenticatedUser, tool: string, ar
     } else if (tool === 'handle_signing_finalize') {
       if (!row.transaction || typeof args.transactionHash !== 'string' || !/^0x[\da-f]{64}$/i.test(args.transactionHash)) throw new Error('Prepared claim and transaction hash are required')
       if (row.transaction_hash && row.transaction_hash !== args.transactionHash.toLowerCase()) throw new Error('Claim transaction mismatch')
+      if (row.user_op_hash && args.userOpHash && row.user_op_hash !== String(args.userOpHash).toLowerCase()) throw new Error('Claim operation mismatch')
       if (!row.finalized_at) {
         const outcomes = await Promise.allSettled(config.rpcUrls.map(async url => {
           const rpc = createPublicClient({ transport: http(url, { timeout: 5000, retryCount: 0 }) })

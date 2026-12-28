@@ -135,7 +135,7 @@ export async function PUT(
 
       stage = 'lock_registration'
       const locked = await client.query(
-        `SELECT finalized_at
+        `SELECT finalized_at, user_op_hash, transaction_hash
          FROM libro_agent_registrations
          WHERE id = $1 AND "userId" = $2
          FOR UPDATE`,
@@ -149,6 +149,14 @@ export async function PUT(
         )
         transactionOpen = false
         return NextResponse.json({ success: false, message: 'Agent registration not found' }, { status: 404 })
+      }
+
+      const row = locked.rows[0]
+      if ((row.user_op_hash && row.user_op_hash !== userOpHash.toLowerCase()) ||
+          (row.transaction_hash && row.transaction_hash !== transactionHash.toLowerCase())) {
+        await client.query('ROLLBACK')
+        transactionOpen = false
+        return NextResponse.json({ success: false, message: 'Agent submission mismatch' }, { status: 409 })
       }
 
       stage = 'write_registration'

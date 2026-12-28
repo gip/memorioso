@@ -28,21 +28,8 @@ export async function PUT(
   const user = await getAuthenticatedUser()
   if (!user) return NextResponse.json({ success: false, message: 'Authentication required' }, { status: 401 })
 
-  let worldIdConfig
-  let config
-  try {
-    worldIdConfig = getWorldIdServerConfig()
-    config = getLibroAgentServerConfig('libro-agent-v1')
-  } catch (error) {
-    return NextResponse.json({ success: false, message: error instanceof Error ? error.message : 'Invalid configuration' }, { status: 500 })
-  }
-
   const { registrationId } = await params
   const body = await req.json().catch(() => null) as RequestBody | null
-  if (!body?.idkitResult) {
-    return NextResponse.json({ success: false, message: 'World ID session result is required' }, { status: 400 })
-  }
-
   const client = await pool.connect()
   try {
     await client.query('BEGIN')
@@ -62,9 +49,17 @@ export async function PUT(
     const row = result.rows[0]
     const protocol = registryProtocolVersion(row.registry_address)
     if (!protocol) throw new Error('Untrusted recorded registry')
-    config = getLibroAgentServerConfig(protocol === 'libro-v2' ? 'libro-agent-v2' : 'libro-agent-v1')
+    const config = getLibroAgentServerConfig(protocol === 'libro-v2' ? 'libro-agent-v2' : 'libro-agent-v1')
     if (row.finalized_at) return await fail('Agent registration is already finalized')
 
+    if (row.revoked_at || new Date(row.expires_at).getTime() <= Date.now()) return await fail('Agent registration is no longer valid')
+    if (row.transaction) {
+      await client.query('COMMIT')
+      return NextResponse.json({ success: true, registrationId, registrationHash: row.registration_hash,
+        transaction: row.transaction, userOpHash: row.user_op_hash, transactionHash: row.transaction_hash })
+    }
+    if (!body?.idkitResult) return await fail('World ID session result is required')
+    const worldIdConfig = getWorldIdServerConfig()
     const payload = row.payload as AgentRegistrationPayload
     const recreated = createAgentRegistrationPayload({
       handleHash: row.handle_hash,

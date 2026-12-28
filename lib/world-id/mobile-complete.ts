@@ -1,3 +1,4 @@
+import { waitForUserOperation } from '@/lib/libro-service/wallet-receipt'
 import { browserMcp } from '@/lib/libro-service/browser-mcp'
 import { safeReturnPath, saveMobileFlow, type MobileFlow } from './mobile-store'
 
@@ -36,7 +37,7 @@ export async function completeMobileFlow(flow: MobileFlow, origin: string): Prom
       if (operation.kind === 'draft') return request(`/api/draft/${encodeURIComponent(operation.draftId)}/publish/${action}`, 'PUT', args)
       if (operation.kind === 'handle-signing' && operation.local) return request('/api/libro/handle-claim', 'POST', { ...args, capability: operation.capability, tool: `handle_signing_${action}` })
       const prefix = operation.kind === 'signing' ? 'signing' : operation.kind === 'agent-signing' ? 'agent_signing' : 'handle_signing'
-      return browserMcp<{ registrationId?: string; requestId?: string; transactionHash?: string; publicationId?: string }>(
+      return browserMcp<{ registrationId?: string; requestId?: string; userOpHash?: string; transactionHash?: string; publicationId?: string }>(
         `${prefix}_${action}`, { ...args, capability: operation.capability },
       )
     }
@@ -48,6 +49,7 @@ export async function completeMobileFlow(flow: MobileFlow, origin: string): Prom
       if (typeof registrationId !== 'string' || !registrationId) throw new Error('The server did not return a prepared registration. Resume verification to try again.')
       flow.prepared = {
         registrationId,
+        userOpHash: prepared.userOpHash || undefined,
         transactionHash: prepared.transactionHash || undefined,
         publicationId: prepared.publicationId || undefined,
       }
@@ -60,14 +62,16 @@ export async function completeMobileFlow(flow: MobileFlow, origin: string): Prom
     }
     if (!flow.prepared.publicationId) {
       if (!flow.prepared.transactionHash) {
-        const relayed = await submit('relay', { registrationId: flow.prepared.registrationId })
-        flow.prepared.transactionHash = relayed.transactionHash
+        flow.prepared.transactionHash = flow.prepared.userOpHash
+          ? await waitForUserOperation(flow.prepared.userOpHash)
+          : (await submit('relay', { registrationId: flow.prepared.registrationId })).transactionHash
         saveMobileFlow(flow)
       }
       const finalized = await submit('finalize', {
         registrationId: flow.prepared.registrationId,
         transactionHash: flow.prepared.transactionHash,
-        submissionMethod: legacy ? 'memorioso_relayer' : 'libro_relayer',
+        userOpHash: flow.prepared.userOpHash,
+        submissionMethod: flow.prepared.userOpHash ? 'world_wallet' : legacy ? 'memorioso_relayer' : 'libro_relayer',
       })
       flow.prepared.publicationId = finalized.publicationId
     }

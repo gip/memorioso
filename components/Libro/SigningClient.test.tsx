@@ -2,6 +2,10 @@
 import React, { act, StrictMode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { sendSponsoredWorldTransaction } from '@/lib/libro-service/sponsored-transaction'
+import { waitForUserOperation } from '@/lib/libro-service/wallet-receipt'
+import { AgentSigningClient } from './AgentSigningClient'
+import { ClaimClient } from './ClaimClient'
 import { SigningClient } from './SigningClient'
 
 const widget = vi.hoisted(() => ({ props: null as null | {
@@ -27,6 +31,9 @@ const context = { appId: 'app_test', environment: 'staging', rpContext: {}, sign
 beforeEach(() => {
   vi.stubGlobal('React', React)
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  localStorage.clear()
+  vi.mocked(sendSponsoredWorldTransaction).mockReset()
+  vi.mocked(waitForUserOperation).mockReset()
   fetcher.mockReset()
   widget.props = null
   container = document.createElement('div')
@@ -84,5 +91,61 @@ describe('automatic publication signing', () => {
     expect(fetcher).toHaveBeenCalledTimes(1)
     expect(widget.props?.open).toBe(false)
     expect(container.querySelector('button')?.textContent).toBe('Try again')
+  })
+})
+
+describe.each(['handle', 'agent'])('%s signing recovery', kind => {
+  const capability = 'cap'
+  const prefix = kind + '_signing_'
+  const userOpHash = '0x' + 'a'.repeat(64)
+  const transactionHash = '0x' + 'b'.repeat(64)
+  const prepared = { transaction: { chainId: 480 }, ...(kind === 'handle' ? { requestId: 'claim' } : { registrationId: 'agent' }) }
+
+  async function start() {
+    const Client = kind === 'handle' ? ClaimClient : AgentSigningClient
+    await act(async () => root.render(<Client capability={capability} signal="signal" />))
+    await act(async () => container.querySelector('button')!.click())
+  }
+
+  it('saves before polling and retries a lost acknowledgement without resubmitting', async () => {
+    fetcher.mockResolvedValueOnce({ prepared }).mockRejectedValueOnce(new Error('offline'))
+    vi.mocked(sendSponsoredWorldTransaction).mockResolvedValue(userOpHash)
+    await start()
+    expect(waitForUserOperation).not.toHaveBeenCalled()
+    fetcher.mockResolvedValueOnce({ prepared }).mockResolvedValueOnce({}).mockResolvedValueOnce({})
+    vi.mocked(waitForUserOperation).mockResolvedValue(transactionHash)
+    await start()
+    expect(sendSponsoredWorldTransaction).toHaveBeenCalledTimes(1)
+    expect(fetcher.mock.calls.map(call => call[0])).toEqual(['context', 'submission', 'context', 'submission', 'finalize'].map(name => prefix + name))
+    expect(fetcher).toHaveBeenNthCalledWith(4, prefix + 'submission', { capability, userOpHash })
+    expect(fetcher).toHaveBeenLastCalledWith(prefix + 'finalize', { capability, userOpHash, transactionHash })
+    expect(widget.props).toBeNull()
+  })
+
+  it('uses the saved wallet operation even after polling times out', async () => {
+    fetcher.mockResolvedValue({ prepared: { ...prepared, userOpHash } })
+    vi.mocked(waitForUserOperation).mockRejectedValueOnce(new Error('pending')).mockResolvedValueOnce(transactionHash)
+    await start()
+    await start()
+    expect(waitForUserOperation).toHaveBeenCalledWith(userOpHash)
+    expect(sendSponsoredWorldTransaction).not.toHaveBeenCalled()
+    expect(fetcher.mock.calls.map(call => call[0])).toEqual([prefix + 'context', prefix + 'context', prefix + 'finalize'])
+    expect(widget.props).toBeNull()
+  })
+
+  it('relays only when the wallet cannot submit', async () => {
+    fetcher.mockResolvedValueOnce({ prepared }).mockResolvedValueOnce({ transactionHash }).mockResolvedValueOnce({})
+    vi.mocked(sendSponsoredWorldTransaction).mockResolvedValueOnce(null)
+    await start()
+    expect(fetcher.mock.calls.map(call => call[0])).toEqual([prefix + 'context', prefix + 'relay', prefix + 'finalize'])
+    expect(waitForUserOperation).not.toHaveBeenCalled()
+  })
+
+  it('resumes a relayed transaction directly at finalization', async () => {
+    fetcher.mockResolvedValueOnce({ prepared: { ...prepared, transactionHash } }).mockResolvedValueOnce({})
+    await start()
+    expect(sendSponsoredWorldTransaction).not.toHaveBeenCalled()
+    expect(waitForUserOperation).not.toHaveBeenCalled()
+    expect(fetcher).toHaveBeenLastCalledWith(prefix + 'finalize', expect.objectContaining({ capability, transactionHash }))
   })
 })

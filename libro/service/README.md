@@ -186,7 +186,12 @@ button. A retry button appears only after a failure or cancellation. World walle
 are saved before polling. New, unprepared challenges still expire normally. Successful finalization
 and its handle claim commit together.
 
-Apply Memorioso migration 027 and Libro migration 007 before deploying recovery support.
+Apply Memorioso migrations through 028 and Libro migrations through 008 before deploying recovery support.
+Handle claims and agent authorizations now save the World wallet operation before polling.
+Reopen the signing link to resume a prepared transaction without a second proof. The legacy
+agent panel also offers a resume button. A pending wallet operation blocks relayer submission.
+
+Memorioso 027 and Libro 007 support publication recovery.
 They widen published metadata for historical recovery, record the saved draft version and
 index the service event used for polling. New titles and subtitles remain limited to 255 characters.
 Keep the authenticated `deliver_events` job running. It retries missing predecessors and
@@ -286,8 +291,8 @@ This change does not apply production migrations or broadcast deployments.
    Production and `stage` builds reject missing, invalid or identical addresses. This checks syntax
    only. Configure the same addresses for the [extension build](../chrome-extension/README.md).
 4. Freeze canonical writes and settlements, drain pending work, and back up both databases.
-   Run `pnpm db:migrate` through 027 for Memorioso and `pnpm --filter @libro/service db:migrate`
-   through 007 on the separate Libro database. Observe the 013 backup guard and 020–022 procedure.
+   Run `pnpm db:migrate` through 028 for Memorioso and `pnpm --filter @libro/service db:migrate`
+   through 008 on the separate Libro database. Observe the 013 backup guard and 020–022 procedure.
    The runner commits 025–026 together and 005–006 together, preserving the old conflict targets.
    If 025 or 005 was already applied, the runner applies its remaining compatibility migration.
    Legacy claims stay in `libro_handle_claims` and explicit registry claims move to

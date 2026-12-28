@@ -16,7 +16,7 @@ export type MobileFlow = {
   operation: MobileOperation
   connectorURI?: string
   result?: IDKitResultSession
-  prepared?: { registrationId: string; transactionHash?: string; publicationId?: string }
+  prepared?: { registrationId: string; userOpHash?: string; transactionHash?: string; publicationId?: string }
   completed?: { message: string; destination?: string }
 }
 

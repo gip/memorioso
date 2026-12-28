@@ -115,9 +115,14 @@ async function browserChallenge(capability: string) {
   return row
 }
 
+function preparedSigning(row: { id: string; transaction: HumanRegistrationTransaction; transaction_hash: string | null; user_op_hash: string | null }) {
+  return { registrationId: row.id, transaction: row.transaction, transactionHash: row.transaction_hash, userOpHash: row.user_op_hash }
+}
+
 export async function agentSigningContext(request: Request, capability: string) {
   assertWritesEnabled()
   const row = await browserChallenge(capability)
+  if (row.transaction) return { prepared: preparedSigning(row) }
   if (registryProtocolVersion(row.registry_address) === 'libro-v2') {
     const claim = await signingHandleClaim({ identityId: row.identity_id, handle: row.handle, clientId: row.origin_client_id, sessionCommitment: row.session_commitment })
     if (claim) return { claim }
@@ -149,7 +154,7 @@ function validateResult(result: IDKitResultSession, row: Record<string, unknown>
 export async function prepareAgentSigning(capability: string, payload: unknown) {
   assertWritesEnabled()
   const expected = await browserChallenge(capability)
-  if (expected.transaction) return { registrationId: expected.id, transaction: expected.transaction, transactionHash: expected.transaction_hash }
+  if (expected.transaction) return preparedSigning(expected)
   const result = assertSessionResult(payload)
   const client = await pool.connect()
   try {
@@ -162,6 +167,10 @@ export async function prepareAgentSigning(capability: string, payload: unknown) 
     )
     const row = locked.rows[0]
     if (!row) throw new ServiceError('NOT_FOUND', 'Pending agent authorization was not found', 404)
+    if (row.transaction) {
+      await client.query('COMMIT')
+      return preparedSigning(row)
+    }
     const context = await client.query(
       `SELECT id FROM libro_rp_contexts WHERE nonce = $1 AND purpose = 'agent_registration'
        AND identity_id = $2 AND object_id = $3 AND expected_signal_hash = $4
@@ -214,13 +223,28 @@ export async function prepareAgentSigning(capability: string, payload: unknown) 
     await client.query('UPDATE libro_agent_registrations SET proof = $2, transaction = $3 WHERE id = $1', [row.id, proof, prepared.transaction])
     await client.query('UPDATE libro_rp_contexts SET consumed_at = CURRENT_TIMESTAMP WHERE id = $1', [context.rows[0].id])
     await client.query('COMMIT')
-    return { registrationId: row.id, transaction: prepared.transaction, transactionHash: null }
+    return { registrationId: row.id, transaction: prepared.transaction, transactionHash: null, userOpHash: null }
   } catch (error) {
     await client.query('ROLLBACK')
     throw error
   } finally {
     client.release()
   }
+}
+
+export async function recordAgentSubmission(capability: string, userOpHash: string) {
+  assertWritesEnabled()
+  const row = await browserChallenge(capability)
+  if (!/^0x[0-9a-f]{64}$/i.test(userOpHash)) throw new ServiceError('INVALID_REQUEST', 'Invalid user operation hash', 400)
+  const saved = await pool.query(
+    `UPDATE libro_agent_registrations SET user_op_hash = $2
+     WHERE id = $1 AND transaction IS NOT NULL AND transaction_hash IS NULL
+       AND finalized_at IS NULL AND revoked_at IS NULL AND expires_at > CURRENT_TIMESTAMP
+       AND (user_op_hash IS NULL OR user_op_hash = $2) RETURNING id`,
+    [row.id, userOpHash.toLowerCase()],
+  )
+  if (!saved.rows.length) throw new ServiceError('SUBMISSION_CONFLICT', 'Cannot replace a submitted operation', 409)
+  return { userOpHash: userOpHash.toLowerCase() }
 }
 
 export async function relayAgentSigning(capability: string) {
@@ -235,6 +259,7 @@ export async function relayAgentSigning(capability: string) {
     if (!row?.transaction) throw new ServiceError('NOT_PREPARED', 'Agent authorization has not been prepared', 409)
     if (row.transaction_hash) hash = row.transaction_hash
     else {
+      if (row.user_op_hash) throw new ServiceError('SUBMISSION_CONFLICT', 'Resume the pending World wallet operation', 409)
       await client.query('SELECT pg_advisory_xact_lock($1)', [480001])
       hash = await relayRegistration(row.transaction as HumanRegistrationTransaction)
       await client.query('UPDATE libro_agent_registrations SET transaction_hash = $2 WHERE id = $1', [row.id, hash.toLowerCase()])
@@ -266,11 +291,15 @@ export async function finalizeAgentSigning(capability: string, input: { transact
   const client = await pool.connect()
   try {
     await client.query('BEGIN')
-    await client.query(
-      `UPDATE libro_agent_registrations SET user_op_hash = $2, transaction_hash = $3,
-         finalized_at = CURRENT_TIMESTAMP WHERE id = $1 AND finalized_at IS NULL`,
-      [row.id, input.userOpHash || null, input.transactionHash.toLowerCase()],
+    const updated = await client.query(
+      `UPDATE libro_agent_registrations SET user_op_hash = COALESCE(user_op_hash, $2), transaction_hash = $3,
+         finalized_at = COALESCE(finalized_at, CURRENT_TIMESTAMP) WHERE id = $1 AND revoked_at IS NULL
+         AND (finalized_at IS NULL OR transaction_hash = $3)
+         AND (user_op_hash IS NULL OR $2::text IS NULL OR user_op_hash = $2)
+         AND (transaction_hash IS NULL OR transaction_hash = $3) RETURNING id`,
+      [row.id, input.userOpHash?.toLowerCase() ?? null, input.transactionHash.toLowerCase()],
     )
+    if (!updated.rows.length) throw new ServiceError('SUBMISSION_CONFLICT', 'Agent submission changed', 409)
     await recordHandleClaim(client, { identityId: row.identity_id, handle: row.handle,
       handleHash: row.handle_hash, sessionCommitment: row.session_commitment, transactionHash: input.transactionHash, registryAddress: row.registry_address })
     await client.query('COMMIT')
@@ -281,7 +310,7 @@ export async function finalizeAgentSigning(capability: string, input: { transact
 
 export async function agentRegistrationStatus(principal: OAuthPrincipal, registrationId: string) {
   const result = await pool.query(
-    `SELECT id, registration_hash, transaction_hash, finalized_at, revoked_at
+    `SELECT id, registration_hash, transaction_hash, user_op_hash, finalized_at, revoked_at
      FROM libro_agent_registrations
      WHERE id = $1 AND identity_id = $2 AND origin_client_id = $3`,
     [registrationId, principal.identityId, principal.clientId],
@@ -291,7 +320,7 @@ export async function agentRegistrationStatus(principal: OAuthPrincipal, registr
   return {
     registrationId: row.id,
     registrationHash: row.registration_hash,
-    state: row.revoked_at ? 'revoked' : row.finalized_at ? 'finalized' : row.transaction_hash ? 'submitted' : 'awaiting_signature',
+    state: row.revoked_at ? 'revoked' : row.finalized_at ? 'finalized' : row.transaction_hash || row.user_op_hash ? 'submitted' : 'awaiting_signature',
     transactionHash: row.transaction_hash || null,
   }
 }

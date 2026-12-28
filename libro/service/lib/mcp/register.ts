@@ -29,10 +29,12 @@ import * as signing_finalize from './signing_finalize'
 import * as signing_submission from './signing_submission'
 import * as agent_signing_context from './agent_signing_context'
 import * as agent_signing_prepare from './agent_signing_prepare'
+import { recordAgentSubmission } from '../agent-registrations'
 import * as agent_signing_relay from './agent_signing_relay'
 import * as agent_signing_finalize from './agent_signing_finalize'
 import * as handle_signing_context from './handle_signing_context'
 import * as handle_signing_prepare from './handle_signing_prepare'
+import { recordHandleSubmission } from '../handle-claims'
 import * as handle_signing_relay from './handle_signing_relay'
 import * as handle_signing_finalize from './handle_signing_finalize'
 
@@ -192,6 +194,11 @@ export function registerApplicationTools(server: McpServer): void {
     inputSchema: agent_signing_prepare.schema,
   }, (args) => toolResult(() => agent_signing_prepare.execute(args), true))
 
+  server.registerTool('agent_signing_submission', {
+    description: 'Save a pending World wallet operation for agent signing.',
+    inputSchema: signing_submission.schema.pick({ capability: true, userOpHash: true }),
+  }, (args) => toolResult(() => recordAgentSubmission(args.capability, args.userOpHash), true))
+
   server.registerTool('agent_signing_relay', {
     description: 'Relay the agent signing operation, bound to its browser identity and signing capability.',
     inputSchema: agent_signing_relay.schema,
@@ -211,6 +218,11 @@ export function registerApplicationTools(server: McpServer): void {
     description: 'Prepare the handle signing operation, bound to its browser identity and signing capability.',
     inputSchema: handle_signing_prepare.schema,
   }, (args) => toolResult(() => handle_signing_prepare.execute(args), true))
+
+  server.registerTool('handle_signing_submission', {
+    description: 'Save a pending World wallet operation for handle signing.',
+    inputSchema: signing_submission.schema.pick({ capability: true, userOpHash: true }),
+  }, (args) => toolResult(() => recordHandleSubmission(args.capability, args.userOpHash), true))
 
   server.registerTool('handle_signing_relay', {
     description: 'Relay the handle signing operation, bound to its browser identity and signing capability.',

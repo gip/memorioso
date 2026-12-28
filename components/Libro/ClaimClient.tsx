@@ -7,10 +7,9 @@ import { WorldIdSessionWidget } from '@/components/WorldIdSessionWidget'
 import { Button } from '@/components/ui/button'
 import { useCallback, useEffect, useRef, useMemo, useState } from 'react'
 import { CredentialRequest, type IDKitResultSession, type RpContext } from '@worldcoin/idkit'
-import { sendSponsoredWorldTransaction } from '@/lib/libro-service/sponsored-transaction'
-import { waitForUserOperation } from '@/lib/libro-service/wallet-receipt'
+import { submitPreparedSigning, type PreparedSigning } from '@/lib/libro-service/wallet-submission'
 
-type Prepared = { transaction: Parameters<typeof sendSponsoredWorldTransaction>[0]; transactionHash?: string }
+type Prepared = PreparedSigning & { requestId: string }
 
 type Context = {
   appId: `app_${string}`
@@ -37,15 +36,14 @@ export function ClaimClient({ capability, signal, onComplete, autoStart = false,
     await complete(prepared)
   }
   const complete = useCallback(async (prepared: Prepared) => {
-    let transactionHash = prepared.transactionHash
-    if (!transactionHash) {
-      const userOpHash = await sendSponsoredWorldTransaction(prepared.transaction)
-      if (userOpHash) transactionHash = await waitForUserOperation(userOpHash)
-    }
-    if (!transactionHash) {
-      transactionHash = (await claimRequest<{ transactionHash: string }>('handle_signing_relay', { capability })).transactionHash
-    }
-    await claimRequest<{ publicationId: string }>('handle_signing_finalize', { capability, transactionHash })
+    setMessage('Confirming handle claim…')
+    const submission = await submitPreparedSigning(
+      prepared.requestId, prepared, {
+        save: userOpHash => claimRequest('handle_signing_submission', { capability, userOpHash }),
+        relay: () => claimRequest<{ transactionHash: string }>('handle_signing_relay', { capability }),
+      },
+    )
+    await claimRequest('handle_signing_finalize', { capability, ...submission })
     setMessage('Handle claimed.')
     onComplete?.()
   }, [capability, claimRequest, onComplete])

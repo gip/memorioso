@@ -338,3 +338,5 @@ ALTER TABLE libro_handle_claims ADD UNIQUE (identity_id),
 ALTER TABLE libro_publications ALTER COLUMN title TYPE TEXT, ALTER COLUMN subtitle TYPE TEXT;
 CREATE INDEX libro_service_events_publication ON libro_service_events(aggregate_id)
   WHERE event_type = 'publication.finalized';
+
+ALTER TABLE libro_handle_claim_requests ADD COLUMN user_op_hash VARCHAR(66);

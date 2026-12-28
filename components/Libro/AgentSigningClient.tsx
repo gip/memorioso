@@ -9,10 +9,9 @@ import { WorldIdSessionWidget } from '@/components/WorldIdSessionWidget'
 import { Button } from '@/components/ui/button'
 import { useMemo, useState } from 'react'
 import { CredentialRequest, type IDKitResultSession, type RpContext } from '@worldcoin/idkit'
-import { sendSponsoredWorldTransaction } from '@/lib/libro-service/sponsored-transaction'
-import { waitForUserOperation } from '@/lib/libro-service/wallet-receipt'
+import { submitPreparedSigning, type PreparedSigning } from '@/lib/libro-service/wallet-submission'
 
-type Prepared = { transaction: Parameters<typeof sendSponsoredWorldTransaction>[0]; transactionHash?: string }
+type Prepared = PreparedSigning & { registrationId: string }
 
 type Context = {
   appId: `app_${string}`
@@ -34,28 +33,30 @@ export function AgentSigningClient({ capability, signal }: { capability: string;
   async function begin() {
     setError('')
     try {
-      const body = await browserMcp<Context & { claim?: { capability: string; signal: string } }>('agent_signing_context', { capability })
+      const body = await browserMcp<Context & { prepared?: Prepared; claim?: { capability: string; signal: string } }>('agent_signing_context', { capability })
       if (body.claim) { setClaim(body.claim); return }
-      setClaim(null); setContext(body)
+      setClaim(null)
+      if (body.prepared) { await complete(body.prepared); return }
+      setContext(body)
       setOpen(true)
-    } catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not start authorization') }
+    } catch (reason) { setStatus(''); setError(reason instanceof Error ? reason.message : 'Could not start authorization') }
   }
 
   async function authorize(idkitResult: IDKitResultSession) {
     setStatus('Preparing agent authorization…')
     const prepared = await browserMcp<Prepared>('agent_signing_prepare', { capability, idkitResult })
-    let transactionHash = prepared.transactionHash
-    let userOpHash: string | undefined
-    if (!transactionHash) {
-      setStatus('Submitting the agent authorization…')
-      userOpHash = await sendSponsoredWorldTransaction(prepared.transaction) || undefined
-      if (userOpHash) transactionHash = await waitForUserOperation(userOpHash)
-    }
-    if (!transactionHash) {
-      setStatus('Requesting sponsored gas…')
-      transactionHash = (await browserMcp<{ transactionHash: string }>('agent_signing_relay', { capability })).transactionHash
-    }
-    await browserMcp<{ publicationId: string }>('agent_signing_finalize', { capability, transactionHash, userOpHash })
+    await complete(prepared)
+  }
+
+  async function complete(prepared: Prepared) {
+    setStatus('Confirming agent authorization…')
+    const submission = await submitPreparedSigning(
+      prepared.registrationId, prepared, {
+        save: userOpHash => browserMcp('agent_signing_submission', { capability, userOpHash }),
+        relay: () => browserMcp<{ transactionHash: string }>('agent_signing_relay', { capability }),
+      },
+    )
+    await browserMcp('agent_signing_finalize', { capability, ...submission })
     setStatus('Agent authorized. Return to your MCP client.')
   }
 

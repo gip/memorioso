@@ -46,6 +46,22 @@ describe('durable mobile completion', () => {
     expect(readMobileFlow(id)).not.toHaveProperty('config')
   })
 
+  it.each(['handle-signing', 'agent-signing'] as const)('resumes a %s wallet operation without relaying', async kind => {
+    const flow = makeFlow()
+    flow.operation = { kind, capability: 'cap' }
+    const userOpHash = '0x' + 'a'.repeat(64)
+    const transactionHash = '0x' + 'b'.repeat(64)
+    const prefix = kind === 'handle-signing' ? 'handle_signing' : 'agent_signing'
+    mcp.mockResolvedValueOnce({ registrationId: 'reg', userOpHash }).mockRejectedValueOnce(new Error('offline'))
+    await expect(completeMobileFlow(flow, 'https://memorioso.xyz')).rejects.toThrow('offline')
+    mcp.mockReset().mockResolvedValueOnce({ transactionHash }).mockResolvedValueOnce({})
+    await completeMobileFlow(readMobileFlow(id)!, 'https://memorioso.xyz')
+    expect(mcp.mock.calls).toEqual([
+      ['user_operation_receipt', { userOpHash }],
+      [prefix + '_finalize', expect.objectContaining({ userOpHash, transactionHash })],
+    ])
+  })
+
   it('keeps failed login proofs for retry and never treats a callback as authentication', async () => {
     const flow = makeFlow()
     flow.operation = { kind: 'login', handle: 'alice', intent: 'login', destination: '//evil.example' }

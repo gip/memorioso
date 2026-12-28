@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { Inter } from 'next/font/google'
+import { Inter, Spectral } from 'next/font/google'
 import { Suspense } from 'react'
 import './globals.css'
 import { Providers } from './providers'
@@ -7,6 +7,15 @@ import { SiteChrome } from '@/components/SiteChrome'
 import { Analytics } from '@vercel/analytics/next'
 
 const inter = Inter({ subsets: ['latin'] })
+const spectral = Spectral({
+  subsets: ['latin'],
+  weight: ['400', '500', '600'],
+  style: ['normal', 'italic'],
+  variable: '--font-spectral',
+  fallback: ['Georgia', 'serif'],
+  // Every route shares this layout; six preloaded files would tax the ones with no serif text.
+  preload: false,
+})
 
 function SiteChromeFallback({ children }: { children: React.ReactNode }) {
   return (
@@ -60,7 +69,7 @@ export default function RootLayout({
 }>) {
 
   return (
-    <html lang="en">
+    <html lang="en" className={spectral.variable}>
       <body className={inter.className}>
         <Providers>
           <Suspense fallback={<SiteChromeFallback>{children}</SiteChromeFallback>}>

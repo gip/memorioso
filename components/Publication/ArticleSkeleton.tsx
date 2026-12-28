@@ -13,12 +13,14 @@ export const ArticleSkeleton = () => (
       aria-label="Loading article"
       className="pb-16 pt-5 sm:pb-20 sm:pt-8 xl:pt-12"
     >
-      <VerificationSkeleton compact />
-
       <header className="text-center">
         <Skeleton className="mx-auto h-10 w-4/5 max-w-[30rem] rounded-lg sm:h-12" />
         <Skeleton className="mx-auto mt-4 h-5 w-2/5 max-w-56" />
         <Skeleton className="mx-auto mt-6 h-3 w-48" />
+        <div className="mt-4 flex justify-center gap-2 xl:hidden">
+          <Skeleton className="h-10 w-36 rounded-md" />
+          <Skeleton className="h-10 w-24 rounded-md" />
+        </div>
       </header>
 
       <div className="my-7 h-px bg-zinc-100 sm:my-9" />
@@ -30,6 +32,7 @@ export const ArticleSkeleton = () => (
       </div>
 
       <Skeleton className="mx-auto mt-10 h-7 w-7 rounded-full" />
+      <div className="mt-10"><VerificationSkeleton compact /></div>
     </article>
   </>
 )

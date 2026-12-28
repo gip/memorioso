@@ -10,6 +10,7 @@ export const VerificationSkeleton = ({ compact = false }: { compact?: boolean })
       <div className="min-w-0 flex-1">
         <Skeleton className="h-4 w-32" />
         <Skeleton className="mt-2 h-3 w-24" />
+        <Skeleton className="mt-2.5 h-10 w-24 rounded-md" />
       </div>
     </div>
   </section>
@@ -17,6 +18,7 @@ export const VerificationSkeleton = ({ compact = false }: { compact?: boolean })
   <aside aria-hidden className="flex w-full max-w-[14rem] flex-col items-center py-8">
     <Skeleton className="h-28 w-28 rounded-full" />
     <Skeleton className="mt-4 h-4 w-32" />
+    <Skeleton className="mt-3 h-10 w-24 rounded-md" />
     <Skeleton className="mt-3 h-3 w-40" />
     <div className="mt-6 w-full border-t border-zinc-200 pt-4">
       <Skeleton className="mx-2 h-3 w-28" />

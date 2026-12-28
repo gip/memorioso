@@ -664,6 +664,9 @@
       "path": "components/Publication/UnlockDialog.tsx"
     },
     {
+      "path": "components/Publication/index.test.tsx"
+    },
+    {
       "path": "components/Publication/index.tsx"
     },
     {

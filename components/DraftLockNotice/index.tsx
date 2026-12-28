@@ -7,8 +7,8 @@
 // which is a different thing to say and is said differently.
 
 import { useState } from 'react'
-import { Lock, Loader2, RefreshCw } from 'lucide-react'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Loader2 } from 'lucide-react'
+import { Notice } from '@/components/Notice'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useDraftKey } from '@/lib/draft-crypto/provider'
@@ -24,10 +24,7 @@ export const DraftLockNotice = ({ title = 'Your drafts are locked' }: { title?: 
   // they were never given is worse than admitting the check failed.
   if (status === 'unavailable') {
     return (
-      <Alert>
-        <RefreshCw className="h-4 w-4" />
-        <AlertTitle>Could not check how your drafts are stored</AlertTitle>
-        <AlertDescription>
+      <Notice title="Could not check how your drafts are stored" className="mb-6">
           <p className="mt-1 text-sm">
             Your work is being saved on this device in the meantime, and will go to your
             account as soon as this succeeds.
@@ -35,8 +32,7 @@ export const DraftLockNotice = ({ title = 'Your drafts are locked' }: { title?: 
           <Button type="button" size="sm" className="mt-3" onClick={recheck}>
             Try again
           </Button>
-        </AlertDescription>
-      </Alert>
+    </Notice>
     )
   }
 
@@ -59,10 +55,7 @@ export const DraftLockNotice = ({ title = 'Your drafts are locked' }: { title?: 
   }
 
   return (
-    <Alert>
-      <Lock className="h-4 w-4" />
-      <AlertTitle>{title}</AlertTitle>
-      <AlertDescription>
+    <Notice title={title} className="mb-6">
         <p className="mt-1 text-sm">
           Drafts are encrypted on your device, so they can only be read where the key is.
           {usingCode
@@ -96,13 +89,12 @@ export const DraftLockNotice = ({ title = 'Your drafts are locked' }: { title?: 
         <Button
           type="button"
           size="sm"
-          variant="ghost"
+          variant="link"
           className="mt-2 px-0"
           onClick={() => switchMode(!usingCode)}
         >
           {usingCode ? 'Use passphrase instead' : 'I forgot my passphrase'}
         </Button>
-      </AlertDescription>
-    </Alert>
+    </Notice>
   )
 }

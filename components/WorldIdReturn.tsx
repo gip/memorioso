@@ -1,14 +1,19 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { PageHeader } from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { pollMobileRequest } from '@/lib/world-id/mobile-bridge'
 import { completeMobileFlow } from '@/lib/world-id/mobile-complete'
 import { readMobileFlow, removeMobileFlow, safeReturnPath, saveMobileFlow, type MobileFlow } from '@/lib/world-id/mobile-store'
 
+/** Nothing left to resume: the only way on is a new verification. */
+class FlowUnavailableError extends Error {}
+
 export function WorldIdReturn() {
   const [flow, setFlow] = useState<MobileFlow | null>(null)
   const [error, setError] = useState('')
+  const [canResume, setCanResume] = useState(true)
   const [attempt, setAttempt] = useState(0)
   const [busy, setBusy] = useState(false)
   const [showRecovery, setShowRecovery] = useState(false)
@@ -28,7 +33,7 @@ export function WorldIdReturn() {
         await navigator.locks.request(`world-id:${id}`, { ifAvailable: true }, async (lock) => {
           if (!lock || !active) return
           const saved = readMobileFlow(id)
-          if (!saved) throw new Error('This verification expired or is not available in this browser. Return to Memorioso and start again.')
+          if (!saved) throw new FlowUnavailableError('This verification expired, or was started in another browser.')
           if (saved.completed) {
             stopped = true
             setFlow(saved)
@@ -38,7 +43,7 @@ export function WorldIdReturn() {
           }
           if (!saved.result && !saved.prepared) {
             if (!saved.connectorURI) {
-              throw new Error('This verification is incomplete. Return to Memorioso and start again.')
+              throw new FlowUnavailableError('This verification is incomplete.')
             }
             if (!active) return
             setFlow({ ...saved })
@@ -70,6 +75,7 @@ export function WorldIdReturn() {
         if (active && !controller.signal.aborted) {
           stopped = true
           setBusy(false)
+          setCanResume(!(reason instanceof FlowUnavailableError))
           setError(reason instanceof Error ? reason.message : 'Could not resume World ID verification')
         }
       } finally { running = false }
@@ -106,18 +112,26 @@ export function WorldIdReturn() {
     window.location.replace(destination)
   }
 
-  return <main className="mx-auto max-w-md space-y-5 px-4 py-12">
-    {flow?.completed ? <>
-      <p role="status">{flow.completed.message}</p>
-    </> : <>
-      {!error && <p role="status">{!busy && showRecovery ? 'Waiting for verification in World App…' : 'Completing verification…'}</p>}
-      {showRecovery && !busy && flow?.connectorURI && !error && <Button asChild><a href={flow.connectorURI} rel="noreferrer">Open World App</a></Button>}
-      {showRecovery && !busy && !error && <p className="text-sm text-muted-foreground">If World App did not open, use the button above. After verifying, switch back to this browser if you are not returned automatically.</p>}
-      {error && <>
-        <p role="alert">{error}</p>
-        <Button onClick={() => { setError(''); setAttempt((value) => value + 1) }}>Resume verification</Button>
-      </>}
-    </>}
-    {(error || showRecovery && !flow?.completed?.destination) && <div><Button variant="ghost" disabled={busy} onClick={() => { void leave() }}>Return to Memorioso</Button></div>}
-  </main>
+  const waiting = showRecovery && !busy && !error
+  const title = flow?.completed ? 'Verified'
+    : error ? 'Verification stopped'
+    : waiting ? 'Waiting for World App'
+    : 'Completing verification'
+
+  return <div>
+    <PageHeader title={title} description={
+      flow?.completed ? <p role="status">{flow.completed.message}</p>
+        : error ? <p role="alert">{error}</p>
+        : <p role="status">{waiting
+          ? 'Confirm in World App, then switch back to this browser if you are not returned automatically.'
+          : 'This only takes a moment.'}</p>
+    } />
+    <div className="flex flex-wrap gap-2">
+      {waiting && flow?.connectorURI && !flow.completed && <Button asChild><a href={flow.connectorURI} rel="noreferrer">Open World App</a></Button>}
+      {error && canResume && <Button onClick={() => { setError(''); setAttempt((value) => value + 1) }}>Resume verification</Button>}
+      {(error || showRecovery && !flow?.completed?.destination) && <Button variant={error && !canResume ? 'default' : 'ghost'} disabled={busy} onClick={() => { void leave() }}>
+        {error && !canResume ? 'Start again' : 'Return to Memorioso'}
+      </Button>}
+    </div>
+  </div>
 }

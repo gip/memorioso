@@ -101,6 +101,8 @@ describe('mobile return page', () => {
     expect(createMobileRequest).not.toHaveBeenCalled()
     expect(pollMobileRequest).not.toHaveBeenCalled()
     expect(container.querySelector('[role="alert"]')?.textContent).toContain('expired')
+    // Nothing is left to resume, so resuming must not be offered.
+    expect([...container.querySelectorAll('button')].map(button => button.textContent)).toEqual(['Start again'])
   })
 
   it('releases a pending bridge read on backgrounding and resumes without reporting cancellation as failure', async () => {

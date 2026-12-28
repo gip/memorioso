@@ -55,7 +55,8 @@ export const timeAgo = (date: Date | string | number): string => {
   return "just now"; // Fallback return
 }
 
-export type PublicationDateStyle = 'long' | 'short';
+/** 'date' is the short form without the time of day. */
+export type PublicationDateStyle = 'long' | 'short' | 'date';
 
 type PublicationDateOptions = {
   style?: PublicationDateStyle;
@@ -75,12 +76,10 @@ export const fmtDate = (
     return '';
   }
   return parsed.toLocaleString('en-US', {
-    month: style,
+    month: style === 'long' ? 'long' : 'short',
     day: 'numeric',
     year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZoneName: 'short',
+    ...(style === 'date' ? {} : { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }),
     ...(timeZone ? { timeZone } : {}),
   });
 }

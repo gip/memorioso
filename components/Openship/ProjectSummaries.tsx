@@ -15,7 +15,7 @@ export default function ProjectSummaries({ project }: { project: OpenshipProject
       <div id={summaryId} className={`${markdownClass}${expanded ? '' : ' line-clamp-5 max-h-[7.5rem] overflow-hidden'}`}>
         <ReactMarkdown remarkPlugins={[remarkGfm]} skipHtml>{project.productSummary}</ReactMarkdown>
       </div>
-      <button type="button" className="underline underline-offset-4" aria-expanded={expanded} aria-controls={summaryId} onClick={() => setExpanded(!expanded)}>
+      <button type="button" className="text-blurple hover:underline" aria-expanded={expanded} aria-controls={summaryId} onClick={() => setExpanded(!expanded)}>
         {expanded ? 'Show less' : 'Expand product summary'}
       </button>
       <details className="space-y-3">

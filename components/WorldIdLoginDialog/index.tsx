@@ -88,7 +88,7 @@ export const WorldIdLoginDialog = ({
           return
         }
         if ((response && !response.ok) || body.success !== true) {
-          setLookup({ status: 'error', message: 'Could not check that name. Try again.' })
+          setLookup({ status: 'error', message: 'Could not check that handle. Try again.' })
           return
         }
         if (!body.valid) {
@@ -102,7 +102,7 @@ export const WorldIdLoginDialog = ({
         }
       } catch {
         if (seq === lookupSeq.current) {
-          setLookup({ status: 'error', message: 'Could not check that name. Try again.' })
+          setLookup({ status: 'error', message: 'Could not check that handle. Try again.' })
         }
       }
     }, 350)
@@ -121,9 +121,9 @@ export const WorldIdLoginDialog = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Log in to Memorioso</DialogTitle>
+          <DialogTitle>Sign in to Memorioso</DialogTitle>
           <DialogDescription>
-            Enter your name to log in, or pick a new one to create an account.
+            Enter your handle, or pick a new one to create an account.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
@@ -139,11 +139,11 @@ export const WorldIdLoginDialog = ({
                   }).finally(() => setIsSubmitting(false))
                 }}
               >
-                <LogIn className="h-4 w-4 mr-1.5" />
+                <LogIn className="h-4 w-4" />
                 Continue as @{continueAs}
               </Button>
               <div className="text-center text-xs text-muted-foreground">
-                or use another name
+                or use another handle
               </div>
             </>
           )}
@@ -151,11 +151,11 @@ export const WorldIdLoginDialog = ({
             autoFocus={!continueAs}
             value={value}
             onChange={(event) => setValue(event.target.value)}
-            placeholder="your-name"
+            placeholder="your-handle"
             autoCapitalize="none"
             autoCorrect="off"
             spellCheck={false}
-            aria-label="Account name"
+            aria-label="Handle"
           />
           <div className="min-h-5 text-sm text-muted-foreground" aria-live="polite">
             {lookup.status === 'checking' && (
@@ -165,16 +165,16 @@ export const WorldIdLoginDialog = ({
               </span>
             )}
             {lookup.status === 'invalid' && (
-              <span>Names are 3–32 characters: lowercase letters, numbers, - or _.</span>
+              <span>Handles are 3–32 characters: lowercase letters, numbers, - or _.</span>
             )}
             {lookup.status === 'exists' && lookup.canLogin && (
-              <span>@{lookup.handle} exists. Log in if this is you.</span>
+              <span>@{lookup.handle} exists. Sign in if this is you.</span>
             )}
             {lookup.status === 'exists' && !lookup.canLogin && (
-              <span>@{lookup.handle} is taken and cannot be used to log in.</span>
+              <span>@{lookup.handle} is taken and cannot be used to sign in.</span>
             )}
             {lookup.status === 'available' && (
-              <span>@{lookup.handle} is available. It will be your public author name.</span>
+              <span>@{lookup.handle} is available. It is permanent, and will be your public author handle.</span>
             )}
             {lookup.status === 'error' && <span>{lookup.message}</span>}
           </div>
@@ -184,8 +184,8 @@ export const WorldIdLoginDialog = ({
               disabled={isSubmitting}
               onClick={() => submit(onLogin, lookup.handle)}
             >
-              <LogIn className="h-4 w-4 mr-1.5" />
-              Log in as @{lookup.handle} with World ID
+              <LogIn className="h-4 w-4" />
+              Sign in as @{lookup.handle} with World ID
             </Button>
           )}
           {lookup.status === 'available' && (
@@ -194,7 +194,7 @@ export const WorldIdLoginDialog = ({
               disabled={isSubmitting}
               onClick={() => submit(onSignup, lookup.handle)}
             >
-              <UserPlus className="h-4 w-4 mr-1.5" />
+              <UserPlus className="h-4 w-4" />
               Create @{lookup.handle} with World ID
             </Button>
           )}
@@ -204,8 +204,8 @@ export const WorldIdLoginDialog = ({
             </p>
           )}
           <p className="text-xs text-muted-foreground">
-            Memorioso accounts require World ID Proof of Human. You will verify
-            with World App on this device or by scanning a QR code.
+            Next, you will confirm you are a real person with World App, on this device or by
+            scanning a QR code.
           </p>
         </div>
       </DialogContent>

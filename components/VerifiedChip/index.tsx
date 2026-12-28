@@ -1,24 +1,16 @@
-// The subtle "Signed by a human" marker — used inline in bylines and feed cards.
+// The "Signed by a human" marker, used in bylines and list rows.
 
 import Link from 'next/link'
 import { MemMark } from '@/components/MemMark'
 
-type VerifiedChipProps = {
-  verifyHref?: string
+export const VerifiedChip = ({ href, label = 'Signed by a human' }: {
+  /** Where the proof is, when the chip is not already inside a link. */
+  href?: string
   label?: string
+}) => {
+  const className = 'inline-flex items-center gap-1.5 font-medium text-blurple'
+  const content = <><MemMark size={15} />{label}</>
+  return href
+    ? <Link href={href} className={`${className} hover:underline`}>{content}</Link>
+    : <span className={className}>{content}</span>
 }
-
-export const VerifiedChip = ({ verifyHref, label = 'Signed by a human' }: VerifiedChipProps) => (
-  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-blurple">
-    <MemMark size={15} />
-    {label}
-    {verifyHref && (
-      <>
-        <span className="text-muted-foreground">·</span>
-        <Link href={verifyHref} className="underline hover:no-underline">
-          verify
-        </Link>
-      </>
-    )}
-  </span>
-)

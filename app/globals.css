@@ -31,7 +31,7 @@
     --radius: 0.5rem;
     --black: #000;
     --white: #fff;
-    --blurple: rgb(82 0 255);
+    --blurple: 82 0 255;
   }
   .dark {
     --background: 240 10% 3.9%;
@@ -60,7 +60,7 @@
     --chart-5: 340 75% 55%;
     --black: #000;
     --white: #fff;
-    --blurple: rgb(82 0 255);
+    --blurple: 82 0 255;
   }
 }
 @layer base {
@@ -84,6 +84,14 @@
 .publication-prose p {
   margin: 0 0 1.05em;
   text-wrap: pretty;
+}
+
+.publication-prose h1 {
+  font-weight: 600;
+  font-size: 28px;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  margin: 1.4em 0 0.5em;
 }
 
 .publication-prose h2 {
@@ -114,12 +122,40 @@
   padding-left: 1.4em;
 }
 
+.publication-prose ul {
+  list-style: disc;
+}
+
+.publication-prose ol {
+  list-style: decimal;
+}
+
+.publication-prose li > p {
+  margin: 0;
+}
+
+.publication-prose img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius);
+}
+
+.publication-prose pre {
+  margin: 1.2em 0;
+  padding: 0.8em 1em;
+  overflow-x: auto;
+  border-radius: var(--radius);
+  background: hsl(var(--muted));
+  font-size: 14px;
+  line-height: 1.6;
+}
+
 .publication-prose li {
   margin: 0.25em 0;
 }
 
 .publication-prose a {
-  color: var(--blurple);
+  color: rgb(var(--blurple));
   text-decoration: underline;
 }
 

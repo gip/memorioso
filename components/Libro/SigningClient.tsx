@@ -47,7 +47,7 @@ export function SigningClient({ capability, mobilePublication }: { capability: s
 
   async function sign(result: IDKitResultSession) {
     verifying.current = true
-    setStatus('Preparing the on-chain registration…')
+    setStatus('Preparing your signature…')
     const prepared = await browserMcp<Prepared>('signing_prepare', { capability, idkitResult: result }) as Prepared
     await complete(prepared)
   }
@@ -59,21 +59,21 @@ export function SigningClient({ capability, mobilePublication }: { capability: s
       return
     }
 
-    setStatus('Submitting the registration…')
+    setStatus('Registering your signature…')
     const request = { capability, registrationId: prepared.registrationId }
     const { transactionHash, userOpHash } = await submitPreparedSigning(prepared.registrationId, prepared, {
       save: hash => browserMcp('signing_submission', { ...request, userOpHash: hash }),
       relay: () => {
-        setStatus('Requesting Libro-sponsored gas…')
+        setStatus('Registering your signature…')
         return browserMcp<{ transactionHash: string }>('signing_relay', request)
       },
       wait: hash => {
-        setStatus('Waiting for World Chain confirmation…')
+        setStatus('Waiting for confirmation…')
         return waitForUserOperation(hash)
       },
     })
     const submissionMethod = userOpHash ? 'world_wallet' : prepared.submissionMethod ?? 'libro_relayer'
-    setStatus('Finalizing the canonical publication…')
+    setStatus('Publishing…')
     const finalized = await browserMcp<{ publicationId: string }>('signing_finalize', { ...request, submissionMethod, transactionHash, userOpHash })
     setPublicationId(finalized.publicationId)
     setStatus('Published')
@@ -102,13 +102,12 @@ export function SigningClient({ capability, mobilePublication }: { capability: s
   }, [begin])
 
   return (
-    <div>
+    <div className="space-y-3">
       {claim && <ClaimClient autoStart capability={claim.capability} signal={claim.signal} onComplete={() => { setClaim(null); void begin() }} />}
       {error && <Button type="button" onClick={begin}>Try again</Button>}
-      {context?.publication?.previous_publication && <p>Publish update · Version {context.publication.revision_number}. Initially published {context.publication.initially_published_at}. Update date {context.publication.publication_date}.</p>}
-      {status && <p>{status}</p>}
-      {error && <p role="alert">{error}</p>}
-      {publicationId && <p>Your publication is signed and published.</p>}
+      {status && <p className="text-sm text-muted-foreground" role="status">{status}</p>}
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {publicationId && <p className="font-medium">Your publication is signed and published.</p>}
       {context && constraints && (
         <WorldIdSessionWidget
           mobileOperation={{ kind: 'signing', capability, publication: mobilePublication }}

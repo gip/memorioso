@@ -3,8 +3,8 @@
 
 import { MemMark } from '@/components/MemMark'
 
-const BLURPLE_LINE = 'rgba(82,0,255,0.22)'
-const BLURPLE = 'rgb(82 0 255)'
+const BLURPLE_LINE = 'rgb(var(--blurple) / 0.22)'
+const BLURPLE = 'rgb(var(--blurple))'
 
 type HumanSealProps = {
   size?: number

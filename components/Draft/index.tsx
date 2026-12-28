@@ -42,7 +42,7 @@ import {
 } from "@/components/ui/alert"
 import { type PublicationAccess, type PublicationContent } from '@/types'
 import { useWorldIdAuth } from '@/lib/world-id/client-auth'
-import { clearLocalDraft, readLocalDraft, writeLocalDraft } from '@/lib/local-draft'
+import { clearLocalDraft, readLocalDraft, writeLocalDraft, type LocalDraft, type LocalDraftScope } from '@/lib/local-draft'
 import { DRAFT_ENCRYPTION_V1, encryptDraft } from '@/lib/draft-crypto'
 import { useDraftKey } from '@/lib/draft-crypto/provider'
 import { revealDraftRow } from '@/lib/draft-crypto/rows'
@@ -171,7 +171,24 @@ const PublishProgress = ({ step, status }: { step: number; status: string | null
   </Alert>
 )
 
-export const Draft = ({ draftId, initialType, revisionSourceId, initialReview = false }: { draftId: string | null; initialType: PublicationKind | null; revisionSourceId?: string; initialReview?: boolean }) => {
+type DraftProps = { draftId: string | null; initialType: PublicationKind | null; revisionSourceId?: string; initialReview?: boolean }
+
+export const Draft = (props: DraftProps) => {
+  const { user } = useWorldIdAuth()
+  const source = props.draftId || props.revisionSourceId
+  // Only a fresh, anonymous editor should carry its state across logins.
+  const key = source ? `${user?.id}:${props.draftId ? 'draft' : 'revision'}:${source}` : 'new'
+  return <DraftEditor key={key} {...props} />
+}
+
+function restoreLocalEdits(source: DraftData, local: LocalDraft): DraftData {
+  return {
+    ...source, title: local.title, subtitle: local.subtitle, content: local.content,
+    access: local.access ?? source.access,
+  }
+}
+
+const DraftEditor = ({ draftId, initialType, revisionSourceId, initialReview = false }: DraftProps) => {
   const [draft, setDraft] = useState<DraftData | null>({
     title: '',
     subtitle: '',
@@ -217,6 +234,13 @@ export const Draft = ({ draftId, initialType, revisionSourceId, initialReview = 
   const publishHostVerifyError = useRef<string | null>(null)
   const authorsUserIdRef = useRef<number | null>(null)
   const { status, user, signInWithWorldId } = useWorldIdAuth()
+  const userId = user?.id
+  const localCopy = useRef<LocalDraft | null>(null)
+  const localScope = useMemo<LocalDraftScope | undefined | null>(() => {
+    if (currentDraftId) return userId == null ? null : { userId, draftId: currentDraftId }
+    if (revisionSourceId) return userId == null ? null : { userId, publicationId: revisionSourceId }
+    return undefined
+  }, [currentDraftId, revisionSourceId, userId])
   const { status: draftKeyStatus, key: draftKey } = useDraftKey()
   const isAuthenticated = status === 'authenticated'
   // An authenticated writer whose device has no key cannot save to their
@@ -260,6 +284,7 @@ export const Draft = ({ draftId, initialType, revisionSourceId, initialReview = 
       return
     }
     const local = readLocalDraft()
+    localCopy.current = local
     if (local) {
       setDraft({
         title: local.title,
@@ -267,6 +292,7 @@ export const Draft = ({ draftId, initialType, revisionSourceId, initialReview = 
         content: local.content,
         publicationType: local.publicationType,
         previousPublicationId: local.previousPublicationId,
+        access: local.access,
       })
       setHasChosenType(true)
       setInitialContent(local.content.html)
@@ -298,20 +324,33 @@ export const Draft = ({ draftId, initialType, revisionSourceId, initialReview = 
     let cancelled = false
     const fetchDraft = async () => {
       if (!draftId && revisionSourceId) {
-        if (status === 'loading' || loadedRevisionSource.current === revisionSourceId) return;
+        if (status === 'loading' || loadedRevisionSource.current === revisionSourceId) return
         try {
-          const raw = await fetch(`/api/publications/${revisionSourceId}/revision`, { cache: 'no-store' });
-          const source = await raw.json();
-          if (!raw.ok) throw new Error(source.message || 'Could not start an update');
-          if (cancelled) return;
-          loadedRevisionSource.current = revisionSourceId;
-          setRevisionReview(source);
-          setDraft(source.draft); setOriginalDraft(null); setInitialContent(source.draft.content.html);
-          setInitialTitle(source.draft.title); setInitialSubtitle(source.draft.subtitle); setHasChosenType(true);
-          setInitialAuthorId(source.draft.authorId);
-        } catch (reason) { if (!cancelled) setError(reason instanceof Error ? reason.message : 'Could not start an update'); }
-        finally { if (!cancelled) setLoading(false); }
-        return;
+          const raw = await fetch(`/api/publications/${revisionSourceId}/revision`, { cache: 'no-store' })
+          const source = await raw.json()
+          if (!raw.ok || !localScope) throw new Error(source.message || 'Could not start an update')
+          if (cancelled) return
+          const local = readLocalDraft(localScope)
+          if (local && (local.previousPublicationId !== source.draft.previousPublicationId || local.publicationType !== source.draft.publicationType)) {
+            throw new Error('The device copy does not match this publication.')
+          }
+          localCopy.current = local
+          const revision = local ? restoreLocalEdits(source.draft, local) : source.draft
+          loadedRevisionSource.current = revisionSourceId
+          setRevisionReview(source)
+          setDraft(revision)
+          setOriginalDraft(null)
+          setInitialContent(revision.content.html)
+          setInitialTitle(revision.title)
+          setInitialSubtitle(revision.subtitle)
+          setHasChosenType(true)
+          setInitialAuthorId(revision.authorId)
+        } catch (reason) {
+          if (!cancelled) setError(reason instanceof Error ? reason.message : 'Could not start an update')
+        } finally {
+          if (!cancelled) setLoading(false)
+        }
+        return
       }
       if (!draftId) {
         setLoading(false)
@@ -335,13 +374,19 @@ export const Draft = ({ draftId, initialType, revisionSourceId, initialReview = 
           return
         }
 
+        const saved = revealed as unknown as DraftData
+        const local = localScope ? readLocalDraft(localScope) : null
+        const matching = local && local.editVersion === saved.edit_version &&
+          local.publicationType === saved.publicationType && local.previousPublicationId === (saved.previousPublicationId ?? undefined)
+        localCopy.current = matching ? local : null
+        const restored = matching ? restoreLocalEdits(saved, local) : saved
         setRecovery(response.recovery ?? null)
         setIsDraftLocked(false)
-        setDraft(revealed as unknown as DraftData)
-        setOriginalDraft(revealed as unknown as DraftData)
-        setInitialContent(revealed.content.html)
-        setInitialTitle(revealed.title)
-        setInitialSubtitle(revealed.subtitle)
+        setDraft(restored)
+        setOriginalDraft(saved)
+        setInitialContent(restored.content.html)
+        setInitialTitle(restored.title)
+        setInitialSubtitle(restored.subtitle)
         setInitialAuthorId(response.data.authorId)
         setHasChosenType(true)
         if (revealed.previousPublicationId) {
@@ -363,7 +408,7 @@ export const Draft = ({ draftId, initialType, revisionSourceId, initialReview = 
     return () => {
       cancelled = true
     }
-  }, [draftId, router, draftKey, draftKeyStatus, user?.id, revisionSourceId, status])
+  }, [draftId, router, draftKey, draftKeyStatus, user?.id, revisionSourceId, status, localScope])
 
   const fetchAuthors = useCallback(async () => {
     const expectedUserId = user?.id ?? null
@@ -439,46 +484,30 @@ export const Draft = ({ draftId, initialType, revisionSourceId, initialReview = 
 
   const handleSave = async () => {
     try {
-      let raw: Response, response: any
       const draftToSave = draft
+      const copy = localCopy.current
       if (!draftToSave) throw new Error('Draft is unavailable')
+      const id = currentDraftId || crypto.randomUUID()
+      const raw = await fetch(currentDraftId ? `/api/draft/${id}` : '/api/draft', {
+        method: currentDraftId ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(await buildSavePayload(draftToSave, id)),
+      })
+      const response = await raw.json()
+      if (!raw.ok || !response?.success || response.draft?.id !== id) throw new Error(response?.message || 'Failed to save draft')
+      const savedDraft = response.draft as DraftData
+      const metadata = { id, status: savedDraft.status, edit_version: savedDraft.edit_version }
+      setOriginalDraft({ ...draftToSave, ...metadata })
+      setDraft(prev => prev ? { ...prev, ...metadata } : prev)
       if (!currentDraftId) {
-        const newDraftId = crypto.randomUUID()
-        raw = await fetch(`/api/draft`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(await buildSavePayload(draftToSave, newDraftId)),
-        })
-        response = await raw.json()
-        if (response.success) {
-          // Adopt the new id without remounting, so typing/focus survives autosave.
-          const savedDraft = response.draft as DraftData
-          const newId: string = savedDraft.id as string
-          setCurrentDraftId(newId)
-          setOriginalDraft(draftToSave ? { ...draftToSave, id: newId, status: savedDraft.status } : savedDraft)
-          setDraft((prev) => (prev ? { ...prev, id: newId, status: savedDraft.status } : prev))
-          window.history.replaceState(null, '', `/d/${newId}`)
-          clearLocalDraft()
-          return savedDraft
-        }
-      } else {
-        raw = await fetch(`/api/draft/${currentDraftId}`, {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(await buildSavePayload(draftToSave, currentDraftId)),
-        })
-        response = await raw.json()
-        if (response.success) {
-          const savedDraft = response.draft as DraftData
-          setOriginalDraft(draftToSave ? { ...draftToSave, status: savedDraft.status } : savedDraft)
-          return savedDraft
-        }
+        setCurrentDraftId(id)
+        window.history.replaceState(null, '', `/d/${id}`)
       }
-      throw new Error(response?.message || 'Failed to save draft')
+      if (copy && localScope !== null && localCopy.current === copy) {
+        clearLocalDraft(localScope, copy)
+        localCopy.current = null
+      }
+      return savedDraft
     } catch (error) {
       console.error('Failed to save draft:', error)
       throw error
@@ -511,7 +540,6 @@ export const Draft = ({ draftId, initialType, revisionSourceId, initialReview = 
         setExternalSigningUrl(response.signingUrl)
       }
       if (raw.ok && response?.state === 'finalized' && response.publicationId) {
-        clearLocalDraft()
         router.replace(`${publicationPath(response.publicationType || 'article', response.publicationId)}?signed=1`)
         return
       }
@@ -608,9 +636,7 @@ export const Draft = ({ draftId, initialType, revisionSourceId, initialReview = 
       setPendingFinalize(null)
       setPublishStatus(null)
       publishHostVerifyError.current = null
-      clearLocalDraft()
-      // Replace, not push: the draft is consumed and its local copy is gone, so
-      // leaving it in history only gives Back a dead editor to return to.
+      // The consumed draft is no longer an editable history destination.
       router.replace(`${publicationPath(response.publicationType || draft?.publicationType || 'article', response.publicationId)}?signed=1`)
       return true
     } catch (reason) {
@@ -795,7 +821,7 @@ export const Draft = ({ draftId, initialType, revisionSourceId, initialReview = 
       }
 
       setIsDeleteConfirmOpen(false)
-      clearLocalDraft()
+      if (localScope && localCopy.current) clearLocalDraft(localScope, localCopy.current)
       router.push('/')
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Failed to delete draft')
@@ -830,7 +856,8 @@ export const Draft = ({ draftId, initialType, revisionSourceId, initialReview = 
   // Debounced autosave: no Save button, work is never lost. Anonymous writers
   // are saved to this device instead of the account.
   useEffect(() => {
-    if (isEditingDisabled || loading || !isLocalRestored || isDraftLocked) return
+    if (isEditingDisabled || loading || !isLocalRestored || isDraftLocked || localScope === null) return
+    if (revisionSourceId && !draftId && !draft?.previousPublicationId) return
     if (status === 'loading' || (isAuthenticated && draftKeyStatus === 'loading')) return
     // Loading an existing draft is not an edit, even while its author or key
     // is being resolved. Also clear a canceled debounce when an edit is undone.
@@ -841,18 +868,27 @@ export const Draft = ({ draftId, initialType, revisionSourceId, initialReview = 
     // A locked writer keeps saving to this device rather than to their account:
     // the work survives, and no prose reaches a database that cannot hold it.
     const shouldSaveLocally = status !== 'authenticated' || isDraftKeyLocked || !isDraftAuthorReady
+    const copy = localCopy.current
+    const saveOnDevice = () => {
+      if (!draft || localCopy.current !== copy) return false
+      const stored = writeLocalDraft({
+        previousPublicationId: draft.previousPublicationId,
+        editVersion: draft.edit_version,
+        access: draft.access,
+        publicationType: draft.publicationType,
+        title: draft.title,
+        subtitle: draft.subtitle,
+        content: draft.content,
+      }, localScope, copy)
+      if (stored) localCopy.current = readLocalDraft(localScope)
+      return stored
+    }
 
     setSaveState('saving')
     if (autosaveTimer.current) clearTimeout(autosaveTimer.current)
     autosaveTimer.current = setTimeout(async () => {
       if (shouldSaveLocally) {
-        const stored = writeLocalDraft({
-      previousPublicationId: draft?.previousPublicationId,
-          publicationType: draft?.publicationType ?? 'article',
-          title: draft?.title ?? '',
-          subtitle: draft?.subtitle ?? '',
-          content: draft?.content ?? { html: '' },
-        })
+        const stored = saveOnDevice()
         setSaveState(stored ? (isDraftKeyLocked ? 'locked' : 'saved-local') : 'error')
         return
       }
@@ -860,15 +896,7 @@ export const Draft = ({ draftId, initialType, revisionSourceId, initialReview = 
         await handleSaveRef.current()
         setSaveState('saved')
       } catch {
-        // A rejected first save must not turn Refresh into data loss. The one
-        // local slot is cleared as soon as a later account save succeeds.
-        const stored = !currentDraftId && draft ? writeLocalDraft({
-      previousPublicationId: draft?.previousPublicationId,
-          publicationType: draft.publicationType,
-          title: draft.title,
-          subtitle: draft.subtitle,
-          content: draft.content,
-        }) : false
+        const stored = !currentDraftId && saveOnDevice()
         setSaveState(stored ? 'saved-local' : 'error')
       }
     }, 1200)
@@ -876,7 +904,7 @@ export const Draft = ({ draftId, initialType, revisionSourceId, initialReview = 
     return () => {
       if (autosaveTimer.current) clearTimeout(autosaveTimer.current)
     }
-  }, [draft, isEditingDisabled, loading, isLocalRestored, isDraftLocked, isDraftChanged, hasText, status, isAuthenticated, draftKeyStatus, isDraftKeyLocked, isDraftAuthorReady, currentDraftId])
+  }, [draft, isEditingDisabled, loading, isLocalRestored, isDraftLocked, isDraftChanged, hasText, status, isAuthenticated, draftKeyStatus, isDraftKeyLocked, isDraftAuthorReady, currentDraftId, localScope, revisionSourceId, draftId])
 
   // Adoption: the moment the writer signs in, their local draft becomes a real
   // draft on their account. handleSave adopts the new id and rewrites the URL
@@ -888,12 +916,12 @@ export const Draft = ({ draftId, initialType, revisionSourceId, initialReview = 
     if (status !== 'authenticated') return
     if (draftKeyStatus !== 'unlocked' && draftKeyStatus !== 'disabled') return
     if (!isDraftAuthorReady) return
-    if (currentDraftId || draftId) return
+    if (currentDraftId || draftId || revisionSourceId) return
     if (!isLocalRestored || !hasText || isEditingDisabled) return
     // Only adopt work that was actually written anonymously. Without this an
     // already-signed-in writer would skip the autosave debounce and create a
     // draft on their first keystroke.
-    if (!readLocalDraft()) return
+    if (!localCopy.current) return
     if (isAdoptingRef.current) return
 
     isAdoptingRef.current = true
@@ -901,7 +929,6 @@ export const Draft = ({ draftId, initialType, revisionSourceId, initialReview = 
     setSaveState('saving')
     handleSaveRef.current()
       .then(() => {
-        clearLocalDraft()
         setSaveState('saved')
         return fetchAuthors()
       })
@@ -911,7 +938,7 @@ export const Draft = ({ draftId, initialType, revisionSourceId, initialReview = 
       .finally(() => {
         isAdoptingRef.current = false
       })
-  }, [status, draftKeyStatus, currentDraftId, draftId, isLocalRestored, hasText, isEditingDisabled, fetchAuthors, isDraftAuthorReady])
+  }, [status, draftKeyStatus, currentDraftId, draftId, revisionSourceId, isLocalRestored, hasText, isEditingDisabled, fetchAuthors, isDraftAuthorReady])
 
   useEffect(() => {
     if (initialReview && !reviewStarted.current && !loading && draft?.authorId && areAuthorsLoaded) {
@@ -920,6 +947,10 @@ export const Draft = ({ draftId, initialType, revisionSourceId, initialReview = 
   }, [initialReview, loading, draft?.authorId, areAuthorsLoaded])
   if (status === 'loading' || loading || !isLocalRestored) {
     return <FeedItem item={null} />
+  }
+
+  if (revisionSourceId && !draftId && !draft?.previousPublicationId) {
+    return <AlertDestructive message={error || 'Could not start an update'} />
   }
 
   // A draft that exists but will not open: show the way back in rather than an

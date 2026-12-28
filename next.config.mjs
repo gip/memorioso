@@ -1,3 +1,7 @@
+import { checkVercelRegistries } from './libro/core/src/registry-config.ts'
+
+checkVercelRegistries(process.env)
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   cacheComponents: true,

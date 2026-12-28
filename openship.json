@@ -880,6 +880,9 @@
       "path": "lib/db/migrations/025_publication_revisions.sql"
     },
     {
+      "path": "lib/db/migrations/026_revision_compatibility.sql"
+    },
+    {
       "path": "lib/db/objects.test.ts"
     },
     {
@@ -1339,6 +1342,9 @@
       "path": "libro/core/src/mcp-client.ts"
     },
     {
+      "path": "libro/core/src/registry-config.ts"
+    },
+    {
       "path": "libro/core/src/v2-abi.ts"
     },
     {
@@ -1385,6 +1391,9 @@
     },
     {
       "path": "libro/service/db/migrations/005_publication_revisions.sql"
+    },
+    {
+      "path": "libro/service/db/migrations/006_revision_compatibility.sql"
     },
     {
       "path": "libro/service/db/schema.sql"

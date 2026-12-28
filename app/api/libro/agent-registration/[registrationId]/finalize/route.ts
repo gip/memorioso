@@ -163,7 +163,7 @@ export async function PUT(
       )
 
       await client.query(
-        `INSERT INTO libro_handle_claims
+        `INSERT INTO libro_registry_handle_claims
           ("userId", handle, handle_hash, session_commitment, transaction_hash, finalized_at, registry_address)
          VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP, $6)
          ON CONFLICT ("userId", registry_address) DO NOTHING`,

@@ -144,13 +144,6 @@ export async function PUT(
     try { await validateLocalPublicationRevision(storedPublication, String(draft.authorId), false, client) }
     catch (error) { return await fail(error instanceof Error ? error.message : 'Invalid update', error instanceof PublicationRevisionError ? error.status : 503) }
     const handleHash = storedPublication.author_handle_hash_libro as `0x${string}`
-    const claimResult = await client.query(
-      `SELECT id FROM libro_handle_claims
-       WHERE "userId" = $1 AND handle_hash = $2 AND session_commitment = $3`,
-      [authenticatedUser.id, handleHash, challenge.session_commitment]
-    )
-    const needsClaim = claimResult.rows.length === 0
-
     let prepared
     try {
       prepared = prepareLibroRegistration({
@@ -160,7 +153,7 @@ export async function PUT(
         handle: storedPublication.author_handle_libro,
         handleHash,
         config: libroConfig,
-        claimHandle: needsClaim,
+        claimHandle: false,
       })
     } catch (error) {
       return await fail(error instanceof Error ? error.message : 'Failed to prepare Libro registration')

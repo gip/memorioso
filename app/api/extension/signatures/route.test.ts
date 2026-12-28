@@ -72,6 +72,17 @@ describe('inline signature creation', () => {
     })
   })
 
+  it('reports missing registry configuration before starting a service publication', async () => {
+    vi.stubEnv('LIBRO_SERVICE_WRITES_ENABLED', '1')
+    vi.stubEnv('NEXT_PUBLIC_LIBRO_V2_REGISTRY_ADDRESS', '')
+    try {
+      const response = await POST(request('Hello'))
+      expect(response.status).toBe(503)
+      expect(await response.json()).toMatchObject({ code: 'REGISTRY_UNAVAILABLE' })
+      expect(dbMock.connect).not.toHaveBeenCalled()
+    } finally { vi.unstubAllEnvs() }
+  })
+
   it('atomically creates the same canonical publication payload used by the website', async () => {
     const response = await POST(request('  Café & <human>\nsecond line  '))
     const body = await response.json()

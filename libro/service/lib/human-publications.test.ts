@@ -36,6 +36,13 @@ describe('human publication author references', () => {
   })
   afterEach(() => vi.unstubAllEnvs())
 
+  it('fails before writing a challenge when the v2 registry is missing', async () => {
+    vi.stubEnv('NEXT_PUBLIC_LIBRO_V2_REGISTRY_ADDRESS', '')
+    await expect(createHumanChallenge({ principal, publication: publication() }))
+      .rejects.toMatchObject({ code: 'REGISTRY_UNAVAILABLE', status: 503 })
+    expect(query).not.toHaveBeenCalled()
+  })
+
   it.each([null, 'https://memorioso.test'])('accepts an omitted v2 reference for namespace %s without changing the signed payload', async (authorNamespace) => {
     const value = publication()
     await createHumanChallenge({ principal: { ...principal, authorNamespace }, publication: value })

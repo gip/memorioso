@@ -1,3 +1,4 @@
+import { requireV2Registry } from '@libro/core'
 import { ensureLocalHandleClaim } from '@/lib/libro/handle-claim'
 import { randomUUID } from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
@@ -55,6 +56,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     }, { status: 400 })
   }
 
+  try {
+    requireV2Registry()
+  } catch (error) {
+    return NextResponse.json({
+      success: false, code: 'REGISTRY_UNAVAILABLE',
+      message: error instanceof Error ? error.message : 'Libro registry configuration is invalid',
+    }, { status: 503 })
+  }
   const serviceWrites = process.env.LIBRO_SERVICE_WRITES_ENABLED === '1'
   let worldIdConfig: ReturnType<typeof getWorldIdServerConfig> | undefined
   try {

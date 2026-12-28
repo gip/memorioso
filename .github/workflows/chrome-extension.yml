@@ -56,19 +56,37 @@ jobs:
       - run: pnpm lint
       - run: pnpm --filter @libro/service test
       - run: pnpm --filter @libro/service build
-      - run: pnpm extension:build
-      - run: pnpm extension:build:stage
-      - name: Package and validate manifests
+      - name: Test both extension builds with the protocol fixtures
+        if: github.event_name == 'pull_request'
         run: |
-          test "$(node -p "require('./libro/chrome-extension/dist/manifest.json').version")" = "$(node -p "require('./libro/chrome-extension/package.json').version")"
-          test "$(node -p "require('./libro/chrome-extension/dist/manifest.json').minimum_chrome_version")" = "116"
-          (cd libro/chrome-extension/dist && zip -qr ../libro-verifier.zip .)
-          (cd libro/chrome-extension/dist-stage && zip -qr ../libro-verifier-stage.zip .)
-          unzip -t libro/chrome-extension/libro-verifier.zip
-          unzip -t libro/chrome-extension/libro-verifier-stage.zip
+          export NEXT_PUBLIC_LIBRO_V1_REGISTRY_ADDRESS="$(node -p "require('./libro/core/fixtures/publication-v2-vectors.json')[1].publication.previous_publication.registry_address")"
+          export NEXT_PUBLIC_LIBRO_V2_REGISTRY_ADDRESS="$(node -p "require('./libro/core/fixtures/publication-v2-vectors.json')[0].publication.publication_registry")"
+          pnpm extension:build
+          pnpm extension:build:stage
+      - run: pnpm extension:build
+        if: github.event_name == 'push' && github.ref_name == 'main'
+        env:
+          NEXT_PUBLIC_LIBRO_V1_REGISTRY_ADDRESS: ${{ vars.LIBRO_V1_REGISTRY_ADDRESS }}
+          NEXT_PUBLIC_LIBRO_V2_REGISTRY_ADDRESS: ${{ vars.LIBRO_V2_REGISTRY_ADDRESS }}
+      - run: pnpm extension:build:stage
+        if: github.event_name == 'push' && github.ref_name == 'stage'
+        env:
+          NEXT_PUBLIC_LIBRO_V1_REGISTRY_ADDRESS: ${{ vars.STAGE_LIBRO_V1_REGISTRY_ADDRESS }}
+          NEXT_PUBLIC_LIBRO_V2_REGISTRY_ADDRESS: ${{ vars.STAGE_LIBRO_V2_REGISTRY_ADDRESS }}
+      - name: Package and validate manifests
+        working-directory: libro/chrome-extension
+        run: |
+          for dir in dist dist-stage; do
+            if [ ! -d "$dir" ]; then continue; fi
+            test "$(node -p "require('./$dir/manifest.json').version")" = "$(node -p "require('./package.json').version")"
+            test "$(node -p "require('./$dir/manifest.json').minimum_chrome_version")" = "116"
+            archive="libro-verifier${dir#dist}.zip"
+            (cd "$dir" && zip -qr "../$archive" .)
+            unzip -t "$archive"
+          done
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
         with:
           name: libro-chrome-extensions
-          path: |
-            libro/chrome-extension/libro-verifier.zip
-            libro/chrome-extension/libro-verifier-stage.zip
+          if-no-files-found: error
+          path: libro/chrome-extension/libro-verifier*.zip

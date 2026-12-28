@@ -1,3 +1,4 @@
+import { checkVercelRegistries } from './registry-config'
 import { readFileSync } from 'node:fs'
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { canonicalPublicationSignal, hashPublicationSignal, parseLibroPublication, parseLibroPublicationV3, v2PublicationCommitment, canonicalV2PublicationSignal, registryProtocolVersion, requireV2Registry, type LibroPublicationV3Payload } from './index'
@@ -38,5 +39,19 @@ describe('Libro v2 commitments', () => {
     expect(registryProtocolVersion('0x3333333333333333333333333333333333333333')).toBeNull()
     vi.stubEnv('NEXT_PUBLIC_LIBRO_V2_REGISTRY_ADDRESS','')
     expect(requireV2Registry).toThrow()
+  })
+})
+
+describe('Vercel registry preflight', () => {
+  it.each([{ VERCEL_ENV: 'production' }, { VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'stage' }])('checks both registry addresses on %o', target => {
+    const v1 = vectors[1].publication.previous_publication.registry_address
+    const env = { ...target, NEXT_PUBLIC_LIBRO_REGISTRY_ADDRESS: v1 }
+    for (const v2 of ['', 'invalid', v1, '0x' + '0'.repeat(40)]) {
+      expect(() => checkVercelRegistries({ ...env, NEXT_PUBLIC_LIBRO_V2_REGISTRY_ADDRESS: v2 })).toThrow('NEXT_PUBLIC_LIBRO_V2')
+    }
+    expect(() => checkVercelRegistries({ ...env, NEXT_PUBLIC_LIBRO_V2_REGISTRY_ADDRESS: vectors[0].publication.publication_registry })).not.toThrow()
+  })
+  it('supports a local build without any deployment environment', () => {
+    expect(() => checkVercelRegistries({})).not.toThrow()
   })
 })

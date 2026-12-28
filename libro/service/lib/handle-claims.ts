@@ -14,7 +14,7 @@ import { chainConfig, prepareHandleClaim, relayRegistration, verifyHandleClaim, 
 
 export async function createHandleClaimChallenge(principal: Pick<OAuthPrincipal, 'identityId' | 'handle'> & { clientId: string | null }) {
   assertWritesEnabled()
-  const claimed = await pool.query('SELECT * FROM libro_handle_claims WHERE identity_id = $1 AND registry_address = $2', [principal.identityId, chainConfig().registryAddress])
+  const claimed = await pool.query('SELECT * FROM libro_registry_handle_claims WHERE identity_id = $1 AND registry_address = $2', [principal.identityId, chainConfig().registryAddress])
   if (claimed.rows[0]) {
     if (claimed.rows[0].handle !== principal.handle) throw new ServiceError('HANDLE_DRIFT', 'OAuth handle differs from the immutable on-chain claim', 409)
     return { finalized: true, handle: principal.handle, transactionHash: claimed.rows[0].transaction_hash }
@@ -174,7 +174,7 @@ export async function recordHandleClaim(client: DatabaseClient, input: {
   identityId: string; handle: string; handleHash: string; sessionCommitment: string; transactionHash: string; registryAddress?: string
 }): Promise<void> {
   await client.query(
-    `INSERT INTO libro_handle_claims (identity_id, handle, handle_hash, session_commitment, transaction_hash, finalized_at, registry_address)
+    `INSERT INTO libro_registry_handle_claims (identity_id, handle, handle_hash, session_commitment, transaction_hash, finalized_at, registry_address)
      VALUES ($1,$2,$3,$4,$5,CURRENT_TIMESTAMP,$6) ON CONFLICT (identity_id, registry_address) DO NOTHING`,
     [input.identityId, input.handle, input.handleHash, input.sessionCommitment, input.transactionHash.toLowerCase(), input.registryAddress || chainConfig().registryAddress],
   )

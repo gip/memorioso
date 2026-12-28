@@ -251,7 +251,11 @@ finalization: report it as pending, keeping the older exact-version URL availabl
 
 Public MCP tools `get_publication_versions` and `get_publication_revision_status` provide projections
 separately from signed payloads. Lists and counts default to latest finalized versions; `includeVersions`
-on lists and counts returns individual versions. Updates move to the top by their new publication date.
+on lists and counts returns individual versions. A list returns the latest finalized ID in
+`revision.latestPublicationId`. It leaves `statusAvailable` and `isLatest` false because it does
+not check for pending registrations. Use `get_publication_revision_status` for that check.
+`list_publications` accepts up to 100 `publicationIds` to fetch specific summaries in one request.
+Updates move to the top by their new publication date.
 Revision events go to clients participating in the family, preserving Memorioso's local feed membership.
 Purchases and settlement records retain their original version ID; access accepts settled grants anywhere
 in that family, including old version cookies. New access cookies use the root ID.
@@ -260,22 +264,27 @@ in that family, including old version cookies. New access cookies use the root I
 
 This change does not apply production migrations or broadcast deployments.
 
-1. Freeze canonical writes and settlements for migration, back up both databases, and deploy dual-version
-   readers. Apply Memorioso migration 025 after all prior migrations and Libro migration 005 to their
-   separate databases. Observe the existing migration 013 backup guard and cutover 020–022 procedure.
-2. Independently verify the deployed v1 address, chain 480, deployed bytecode, WorldIDVerifier **proxy**
+1. Independently verify the deployed v1 address, chain 480, deployed bytecode, WorldIDVerifier **proxy**
    address, and RP id. Set `NEXT_PUBLIC_LIBRO_V1_REGISTRY_ADDRESS`, `WORLD_ID_VERIFIER_PROXY_ADDRESS`,
    and `LIBRO_RP_ID_UINT64` (the 16 hex digits after `rp_`, interpreted as uint64). The v2 constructor
    checks that v1 uses this verifier and RP id. It owns independent agent state.
-3. From `libro/contracts`, simulate (without broadcasting):
+2. From `libro/contracts`, simulate (without broadcasting):
    `forge script script/DeployV2.s.sol:DeployV2 --rpc-url "$LIBRO_RPC_URL"`.
    Use a single endpoint for this Foundry command. Review the simulation and deployment bytecode.
    An operator can later add `--broadcast --account <deployment-account>` under their own deployment
    approval. Never paste private keys into shell arguments. Verify the deployed source with the explorer.
-4. Verify the resulting v2 address/bytecode, constructor arguments, `v1Registry`, `worldIdVerifier`, `rpId`,
-   and chain, then configure both trusted addresses in all readers and signing deployments. Rebuild the
-   production and staging extensions with the same explicit allowlist. Enable v2 publishing only after
-   this configuration and database rollout. Keep v1 addresses configured for stored operation recovery.
+3. Verify the resulting v2 address/bytecode, constructor arguments, `v1Registry`, `worldIdVerifier`, `rpId`,
+   and chain. Configure the verified pair in both Vercel projects for the target environment.
+   Production and `stage` builds reject missing, invalid or identical addresses. This checks syntax
+   only. Configure the same addresses for the [extension build](../chrome-extension/README.md).
+4. Freeze canonical writes and settlements, drain pending work, and back up both databases.
+   Run `pnpm db:migrate` through 026 for Memorioso and `pnpm --filter @libro/service db:migrate`
+   through 006 on the separate Libro database. Observe the 013 backup guard and 020–022 procedure.
+   The runner commits 025–026 together and 005–006 together, preserving the old conflict targets.
+   If 025 or 005 was already applied, the runner applies its remaining compatibility migration.
+   Legacy claims stay in `libro_handle_claims` and explicit registry claims move to
+   `libro_registry_handle_claims`. Deploy Libro, Memorioso and the rebuilt extension before enabling
+   v2 publishing. Keep the v1 registry configured for prepared operation recovery.
 5. Resume writes, reauthorize v1 agents in v2, and monitor outbox acknowledgements and family heads.
    Do not delete prepared v1 operations or obtain second proofs for broadcast transactions. Backout after
    canonical writes still requires the documented write freeze and validated reverse copy.

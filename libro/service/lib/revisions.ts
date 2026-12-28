@@ -1,4 +1,4 @@
-import { isV2Publication, registryProtocolVersion, readLibroRevisionStatus, normalizeUint256Hex, type LibroPublicationPayload, type LibroPublicationReference, type LibroRevisionInfo } from '@libro/core'
+import { requireV2Registry, isV2Publication, registryProtocolVersion, readLibroRevisionStatus, normalizeUint256Hex, type LibroPublicationPayload, type LibroPublicationReference, type LibroRevisionInfo } from '@libro/core'
 import { pool, type DatabaseClient } from './db'
 import { ServiceError } from './errors'
 
@@ -11,7 +11,13 @@ export function publicationRegistration(row: Record<string, any>): LibroPublicat
 }
 export async function validatePublicationRevision(publication: LibroPublicationPayload, authorId: string, agent = false, database: Pick<DatabaseClient, 'query'> = pool) {
   if (!isV2Publication(publication)) throw new ServiceError('PROTOCOL_RETIRED', 'New publications must use Libro v2', 400)
-  if (registryProtocolVersion(publication.publication_registry) !== 'libro-v2') throw new ServiceError('UNSUPPORTED_REGISTRY', 'Publication must target the configured v2 registry', 400)
+  let registry
+  try {
+    registry = requireV2Registry()
+  } catch (error) {
+    throw new ServiceError('REGISTRY_UNAVAILABLE', error instanceof Error ? error.message : 'Invalid Libro registry configuration', 503)
+  }
+  if (publication.publication_registry !== registry) throw new ServiceError('UNSUPPORTED_REGISTRY', 'Publication must target the configured v2 registry', 400)
   const reference = publication.previous_publication
   if (!reference) return
   const previous = (await database.query('SELECT * FROM libro_publications WHERE signal_hash = $1', [reference.signal_hash.toLowerCase()])).rows[0]
@@ -48,10 +54,21 @@ export async function persistRevisionProjection(client: DatabaseClient, publicat
   await client.query('UPDATE libro_publications SET root_publication_id = $2, previous_publication_id = $3, initially_published_at = $4, revision_number = $5 WHERE id = $1', [publicationId, rootId, previousId, initial, revision])
   return { rootPublicationId: rootId, previousPublicationId: previousId, initiallyPublishedAt: initial, revisionNumber: revision }
 }
+export function finalizedRevision(row: Record<string, any>, latestId: string): LibroRevisionInfo {
+  return {
+    rootPublicationId: String(row.root_publication_id || row.id),
+    previousPublicationId: row.previous_publication_id == null ? null : String(row.previous_publication_id),
+    latestPublicationId: latestId,
+    initiallyPublishedAt: new Date(row.initially_published_at || row.date || row.publication_date).toISOString(),
+    revisionNumber: row.revision_number || 1,
+    isLatest: latestId === String(row.id),
+  }
+}
+
 export async function revisionInfo(row: Record<string, any>, onChain = false): Promise<LibroRevisionInfo> {
   const rootId = String(row.root_publication_id || row.id)
   const head = (await pool.query('SELECT id FROM libro_publications WHERE COALESCE(root_publication_id,id) = $1 ORDER BY revision_number DESC LIMIT 1', [rootId])).rows[0]
-  const info: LibroRevisionInfo = { rootPublicationId: rootId, previousPublicationId: row.previous_publication_id == null ? null : String(row.previous_publication_id), latestPublicationId: String(head?.id || row.id), initiallyPublishedAt: new Date(row.initially_published_at || row.date || row.publication_date).toISOString(), revisionNumber: row.revision_number || 1, isLatest: String(head?.id || row.id) === String(row.id) }
+  const info = finalizedRevision(row, String(head?.id || row.id))
   if (!onChain || row.legacy_proof) return info
   try { return await chainRevisionInfo(row, info) }
   catch { return { ...info, isLatest: false, statusAvailable: false } }

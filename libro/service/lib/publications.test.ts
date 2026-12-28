@@ -34,12 +34,13 @@ describe('lightweight Libro summaries', () => {
       revision: { rootPublicationId:'42', previousPublicationId:null, latestPublicationId:'42', initiallyPublishedAt:'2026-09-01T09:00:00.000Z', revisionNumber:1, isLatest:false, statusAvailable:false },
       excerpt: 'Human writing.', publicationType: 'article', modifiedAt: '2026-09-01T09:00:00.000Z',
     }])
-    expect(query).toHaveBeenCalledTimes(2)
+    expect(query).toHaveBeenCalledTimes(1)
     const [sql, values] = query.mock.calls[0]
     expect(sql).not.toMatch(/SELECT \*|p\.proof\s*,/)
-    expect(sql).toContain("AS registry_address")
+    expect(sql).not.toContain('proof->')
+    expect(sql).toContain('AS latest_id')
     expect(sql).toContain('CASE WHEN feed_excerpt IS NULL')
-    expect(values).toEqual([6, 5, null, 'memorioso', 'article', false])
+    expect(values).toEqual([6, 5, null, 'memorioso', 'article', false, null])
   })
 
   it('fills missing historical and copied excerpts once without rewriting signed data or dates', async () => {

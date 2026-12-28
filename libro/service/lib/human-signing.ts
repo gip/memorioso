@@ -130,11 +130,6 @@ export async function prepareSigning(capability: string, payload: unknown) {
     await verifyWithWorld(result)
     if (isV2Publication(row.publication)) await validatePublicationRevision(row.publication, row.author_id, false, client)
     const handleHash = hashLibroHandle(row.handle)
-    const claim = await client.query(
-      `SELECT 1 FROM libro_handle_claims WHERE identity_id = $1 AND handle_hash = $2
-       AND session_commitment = $3`,
-      [row.identity_id, handleHash, row.session_commitment],
-    )
     const prepared = prepareHumanRegistration({
       result,
       publication: row.publication,
@@ -142,7 +137,7 @@ export async function prepareSigning(capability: string, payload: unknown) {
       handle: row.handle,
       handleHash,
       sessionCommitment: row.session_commitment as Hex,
-      claimHandle: claim.rows.length === 0,
+      claimHandle: false,
     })
     const proof = {
       protocol_version: '4.0',

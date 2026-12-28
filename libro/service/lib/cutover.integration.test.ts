@@ -118,6 +118,26 @@ describe.skipIf(!test.url)('Libro cutover with Postgres', () => {
     expect(await getPublication(String(inserted.rows[0].id))).toMatchObject({ signal: changed, proof })
   })
 
+  it('lists the finalized head and history across clients without any chain requests', async () => {
+    const root = (await pool.query(`INSERT INTO libro_publications
+      (author_id,identity_id,origin_client_id,signal_hash,authorship_class,signal,proof,version,title,date)
+      VALUES ($1,$1,'client',$2,'human','{}','{}','libro-v1','First',now()) RETURNING id`, [test.identity, hash('1')])).rows[0].id
+    const head = (await pool.query(`INSERT INTO libro_publications
+      (author_id,identity_id,origin_client_id,signal_hash,authorship_class,signal,proof,version,title,date,
+       root_publication_id,previous_publication_id,revision_number)
+      VALUES ($1,$1,'other',$2,'human','{}',$3,'libro-v2','Updated',now(),$4,$4,2) RETURNING id`,
+      [test.identity, hash('2'), { libro_registration: { registry_address: process.env.NEXT_PUBLIC_LIBRO_V2_REGISTRY_ADDRESS } }, root])).rows[0].id
+    const input = { limit: 10, offset: 0, originClientId: 'client' }
+    expect((await listPublications(input)).map(item => item.id)).toEqual([head])
+    const versions = await listPublications({ ...input, includeVersions: true })
+    expect(versions.map(item => item.id)).toEqual([head, root])
+    for (const item of versions) expect(item.revision).toMatchObject({ rootPublicationId: root, latestPublicationId: head, statusAvailable: false })
+    const older = await listPublications({ ...input, includeVersions: true, publicationIds: [root] })
+    expect(older.map(item => item.id)).toEqual([root])
+    expect(older[0].revision?.latestPublicationId).toBe(head)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
   async function challenge() {
     const date = new Date().toISOString()
     const publication: LibroPublicationV3Payload = { publication_schema: 'libro-publication-v3', libro_protocol_version: 'libro-v2', publication_registry: `0x${'2'.repeat(40)}`, previous_publication:null, initially_published_at:date, revision_number:1,
@@ -156,10 +176,16 @@ describe.skipIf(!test.url)('Libro cutover with Postgres', () => {
   })
 
   it('records the v2 handle binding and prepares distinct publication commitments without claiming again', async () => {
+    const legacy = `INSERT INTO libro_handle_claims
+      (identity_id,handle,handle_hash,session_commitment,transaction_hash,finalized_at)
+      VALUES ($1,'ada',$2,$3,$4,now()) ON CONFLICT (identity_id) DO NOTHING`
+    const values = [test.identity, hashLibroHandle('ada'), hash('1'), hash('9')]
+    await pool.query(legacy, values)
+    expect((await pool.query(legacy, values)).rowCount).toBe(0)
     const first = await challenge()
     const prepared = await prepareSigning(first.capability, first.proof)
     await finalizeSigning(first.capability, { registrationId: prepared.registrationId, submissionMethod: 'world_wallet', transactionHash: hash('a') })
-    const claims = (await pool.query('SELECT * FROM libro_handle_claims')).rows
+    const claims = (await pool.query('SELECT * FROM libro_registry_handle_claims')).rows
     expect(claims).toHaveLength(1)
     expect(claims[0]).toMatchObject({ identity_id: test.identity, handle_hash: hashLibroHandle('ada'),
       session_commitment: hash('1'), registry_address: first.publication.publication_registry, transaction_hash: hash('a') })
@@ -176,7 +202,7 @@ describe.skipIf(!test.url)('Libro cutover with Postgres', () => {
         expect.objectContaining({ nonce: BigInt(item.proof.nonce), sessionCommitment: BigInt(hash('1')) })])
     }
     await finalizeSigning(second.capability, { registrationId: next.registrationId, submissionMethod: 'world_wallet', transactionHash: hash('b') })
-    expect((await pool.query('SELECT * FROM libro_handle_claims')).rows).toEqual(claims)
+    expect((await pool.query('SELECT * FROM libro_registry_handle_claims')).rows).toEqual(claims)
   })
 
   it('recovers a prepared expired challenge and retries a consumed finalization idempotently', async () => {
@@ -207,7 +233,7 @@ describe.skipIf(!test.url)('Libro cutover with Postgres', () => {
       agentAddress: `0x${'3'.repeat(40)}`, expiresAt: new Date(Date.now()+3600000).toISOString() })
     const capability = new URL(item.signingUrl).pathname.split('/').pop()!
     await finalizeAgentSigning(capability, { transactionHash: hash('d') })
-    expect((await pool.query('SELECT * FROM libro_handle_claims')).rows).toHaveLength(1)
+    expect((await pool.query('SELECT * FROM libro_registry_handle_claims')).rows).toHaveLength(1)
     test.verifyRevoke.mockResolvedValue(false)
     await expect(revokeAgent(principal, item.registrationId, hash('e'))).rejects.toMatchObject({ code: 'REGISTRATION_PENDING' })
     expect((await pool.query('SELECT revoked_at FROM libro_agent_registrations')).rows[0].revoked_at).toBeNull()

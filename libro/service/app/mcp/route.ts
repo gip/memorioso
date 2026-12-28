@@ -205,7 +205,7 @@ function createHandler() {
     })
 
     server.registerTool('list_publications', {
-      description: 'List canonical Libro publication summaries.',
+      description: 'List finalized publication summaries. Use get_publication_revision_status for live chain status.',
       inputSchema: z.object({
         limit: z.number().int().min(1).max(100).default(20),
         offset: z.number().int().min(0).default(0),
@@ -213,6 +213,7 @@ function createHandler() {
         kind: z.enum(['article', 'short', 'all']).default('all'),
         originClientId: z.string().optional(),
         includeVersions: z.boolean().optional(),
+        publicationIds: z.array(z.string().regex(/^[1-9][0-9]{0,18}$/)).min(1).max(100).optional(),
       }),
     }, async (args) => {
       try {

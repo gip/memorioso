@@ -92,6 +92,8 @@ export async function listServicePublications(input: {
   offset: number
   authorId?: string
   kind: PublicationFeedKind
+  includeVersions?: boolean
+  publicationIds?: string[]
 }): Promise<LibroPublicationSummary[]> {
   const value = config()
   return toolRequest('list_publications', { ...input, originClientId: value.clientId }, value.authorization)

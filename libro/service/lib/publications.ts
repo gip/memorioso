@@ -1,4 +1,4 @@
-import { revisionInfo } from './revisions'
+import { finalizedRevision, revisionInfo } from './revisions'
 import {
   extractReadableText,
   parseLibroPublication,
@@ -71,10 +71,15 @@ export async function listPublications(input: {
   originClientId?: string
   kind?: 'article' | 'short' | 'all'
   includeVersions?: boolean
+  publicationIds?: string[]
 }): Promise<LibroPublicationSummary[]> {
   const result = await pool.query(
     `SELECT p.id, p.author_id, p.signal_hash, p.authorship_class, p.legacy_proof, p.modified_at, p.date, p.root_publication_id, p.previous_publication_id, p.initially_published_at, p.revision_number,
-       COALESCE(proof->'manifest'->'registration'->>'registry_address', proof->'libro_registration'->>'registry_address', proof->'agent_document_signature'->>'registry_address') AS registry_address,
+       CASE WHEN $6 THEN (
+         SELECT head.id FROM libro_publications head
+         WHERE head.root_publication_id = COALESCE(p.root_publication_id, p.id)
+         ORDER BY head.revision_number DESC LIMIT 1
+       ) ELSE p.id END AS latest_id,
        signal->>'publication_date' AS publication_date,
        signal->>'author_name_libro' AS author_name,
        signal->>'publication_title' AS publication_title,
@@ -85,12 +90,13 @@ export async function listPublications(input: {
      WHERE ($3::uuid IS NULL OR author_id = $3)
        AND ($4::text IS NULL OR EXISTS (SELECT 1 FROM libro_publications member WHERE COALESCE(member.root_publication_id,member.id) = COALESCE(p.root_publication_id,p.id) AND member.origin_client_id = $4))
        AND ($6::boolean OR NOT EXISTS (SELECT 1 FROM libro_publications successor WHERE successor.previous_publication_id = p.id))
+       AND ($7::bigint[] IS NULL OR p.id = ANY($7))
        AND ($5 = 'all'
          OR ($5 = 'article' AND NULLIF(BTRIM(title), '') IS NOT NULL)
          OR ($5 = 'short' AND NULLIF(BTRIM(title), '') IS NULL))
      ORDER BY date DESC, id DESC
      LIMIT $1 OFFSET $2`,
-    [input.limit, input.offset, input.authorId || null, input.originClientId || null, input.kind || 'all', input.includeVersions === true],
+    [input.limit, input.offset, input.authorId || null, input.originClientId || null, input.kind || 'all', input.includeVersions === true, input.publicationIds ?? null],
   )
   // Old deployments and the copy command may leave this projection empty. Fill it
   // from the exact original HTML once, without changing signed data or dates.
@@ -104,7 +110,16 @@ export async function listPublications(input: {
       [missing.map((row) => String(row.id)), missing.map((row) => row.feed_excerpt), missing.map((row) => row.signal_hash)],
     )
   }
-  return Promise.all(result.rows.map(async row => ({ ...summary(row), revision: await revisionInfo(row, true) })))
+  // A list only knows the latest finalized row. Only the status tool can
+  // confirm that no successor is waiting for on-chain finalization.
+  return result.rows.map(row => ({
+    ...summary(row),
+    revision: {
+      ...finalizedRevision(row, String(row.latest_id ?? row.id)),
+      statusAvailable: false,
+      isLatest: false,
+    },
+  }))
 }
 
 export async function getAuthor(idOrHandle: string) {

@@ -91,19 +91,22 @@ export async function copyAll(source, target, options) {
     )
   }
 
-  const handles = await source.query('SELECT * FROM libro_handle_claims ORDER BY created_at, id')
+  const handles = await source.query(`SELECT * FROM libro_handle_claims
+    UNION ALL SELECT * FROM libro_registry_handle_claims ORDER BY created_at, id`)
   report.handles = handles.rowCount || 0
   if (!options.dryRun) for (const row of handles.rows) {
     const author = identities.rows.find((item) => item.user_id === row.userId)
     if (!author) throw new Error(`Handle claim ${row.id} has no migratable identity`)
+    const table = row.registry_address ? 'libro_registry_handle_claims' : 'libro_handle_claims'
+    const conflict = row.registry_address ? 'identity_id, registry_address' : 'identity_id'
     await target.query(
-      `INSERT INTO libro_handle_claims
+      `INSERT INTO ${table}
         (identity_id, handle, handle_hash, session_commitment, transaction_hash, finalized_at, created_at, registry_address)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-       ON CONFLICT (identity_id, registry_address) DO UPDATE SET transaction_hash = EXCLUDED.transaction_hash,
+       ON CONFLICT (${conflict}) DO UPDATE SET transaction_hash = EXCLUDED.transaction_hash,
          finalized_at = EXCLUDED.finalized_at`,
       [author.author_id, row.handle, row.handle_hash, row.session_commitment,
-        row.transaction_hash, row.finalized_at, row.created_at, row.registry_address || configuredLibroRegistries().v1],
+        row.transaction_hash, row.finalized_at, row.created_at, row.registry_address],
     )
   }
 
@@ -243,7 +246,7 @@ export async function copyAll(source, target, options) {
 
   const targetTables = {
     identities: 'libro_identities',
-    handles: 'libro_handle_claims',
+    handles: '(SELECT id FROM libro_handle_claims UNION ALL SELECT id FROM libro_registry_handle_claims) claims',
     challenges: 'libro_publish_challenges',
     publications: 'libro_publications',
     humanRegistrations: 'libro_human_registrations',

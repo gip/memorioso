@@ -1,3 +1,4 @@
+import { requireRegistryPair } from './registry-config'
 import { parseEventLogs, encodeAbiParameters, keccak256, toBytes, isAddress, isHex, createPublicClient, http, type Address, type Hex } from 'viem'
 import { worldchain } from 'viem/chains'
 import { canonicalStringify, parseLibroPublicationV2, parseLibroAgentPublicationV2, hashPublicationSignal, parseLibroRpcUrls, LIBRO_V1_REGISTRY_ADDRESS, type LibroPublicationV2Payload, type LibroAgentPublicationV2Payload, type JsonInput } from './index'
@@ -51,9 +52,10 @@ export function registryProtocolVersion(address: string): 'libro-v1' | 'libro-v2
 }
 export function requireV2Registry(): Address {
   const { v1, v2 } = configuredLibroRegistries()
-  if (!isAddress(v2) || v2 === ZERO_ADDRESS || v2 === v1) throw new Error('NEXT_PUBLIC_LIBRO_V2_REGISTRY_ADDRESS must be a distinct non-zero address')
-  if (!isAddress(v1) || v1 === ZERO_ADDRESS) throw new Error('NEXT_PUBLIC_LIBRO_V1_REGISTRY_ADDRESS must be a non-zero address')
-  return v2
+  return requireRegistryPair({
+    NEXT_PUBLIC_LIBRO_V1_REGISTRY_ADDRESS: v1,
+    NEXT_PUBLIC_LIBRO_V2_REGISTRY_ADDRESS: v2,
+  }).v2
 }
 export function isV2Publication(value: unknown): value is LibroPublicationV3Payload | LibroAgentPublicationV3Payload {
   return Boolean(value && typeof value === 'object' && 'publication_schema' in value &&

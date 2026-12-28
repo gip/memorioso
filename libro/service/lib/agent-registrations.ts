@@ -186,13 +186,17 @@ export async function prepareAgentSigning(capability: string, payload: unknown) 
     if (recreated.registrationHash.toLowerCase() !== row.registration_hash.toLowerCase()) {
       throw new ServiceError('REGISTRATION_MISMATCH', 'Stored agent authorization is inconsistent', 500)
     }
-    const claim = await client.query('SELECT 1 FROM libro_handle_claims WHERE identity_id = $1', [row.identity_id])
+    const needsClaim = registryProtocolVersion(row.registry_address) === 'libro-v1' && !(await client.query(
+      `SELECT 1 FROM libro_handle_claims WHERE identity_id = $1
+       UNION ALL SELECT 1 FROM libro_registry_handle_claims WHERE identity_id = $1 AND registry_address = $2`,
+      [row.identity_id, row.registry_address],
+    )).rows.length
     const prepared = prepareAgentAuthorization({
       result,
       registryAddress: row.registry_address,
       sessionCommitment: row.session_commitment,
       handle: row.handle,
-      claimHandle: claim.rows.length === 0 && registryProtocolVersion(row.registry_address) === 'libro-v1',
+      claimHandle: needsClaim,
       registration: recreated.contractRegistration,
     })
     const proof = {

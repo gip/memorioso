@@ -100,16 +100,18 @@ export async function PUT(
       return await fail(error instanceof Error ? error.message : 'Invalid session proof')
     }
 
-    const claim = await client.query(
+    const needsClaim = config.protocolVersion === 'libro-agent-v1' && !(await client.query(
       `SELECT id FROM libro_handle_claims
-       WHERE "userId" = $1 AND handle_hash = $2 AND session_commitment = $3`,
-      [user.id, row.handle_hash, row.session_commitment]
-    )
+       WHERE "userId" = $1 AND handle_hash = $2 AND session_commitment = $3
+       UNION ALL SELECT id FROM libro_registry_handle_claims
+       WHERE "userId" = $1 AND handle_hash = $2 AND session_commitment = $3 AND registry_address = $4`,
+      [user.id, row.handle_hash, row.session_commitment, row.registry_address]
+    )).rows.length
     const transaction = prepareAgentRegistration({
       result: validated,
       contractRegistration: recreated.contractRegistration,
       handle: row.handle,
-      claimHandle: config.protocolVersion === 'libro-agent-v1' && claim.rows.length === 0,
+      claimHandle: needsClaim,
       config,
     })
     const proof = {

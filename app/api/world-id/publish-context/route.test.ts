@@ -133,6 +133,17 @@ describe('publish context route', () => {
     vi.stubEnv('LIBRO_OAUTH_CLIENT_SECRET', 'test-secret')
   }
 
+  it('reports missing registry configuration before starting a service publication', async () => {
+    vi.stubEnv('LIBRO_SERVICE_WRITES_ENABLED', '1')
+    vi.stubEnv('NEXT_PUBLIC_LIBRO_V2_REGISTRY_ADDRESS', '')
+    try {
+      const response = await publish()
+      expect(response.status).toBe(503)
+      expect(await response.json()).toMatchObject({ code: 'REGISTRY_UNAVAILABLE' })
+      expect(dbMock.connect).not.toHaveBeenCalled()
+    } finally { vi.unstubAllEnvs() }
+  })
+
   it('preserves a Libro namespace rejection as JSON with HTTP 403', async () => {
     serviceMode()
     const message = 'Publication author reference does not match the client namespace'

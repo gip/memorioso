@@ -16,10 +16,12 @@ export const LIBRO_BROWSER_MCP_TOOLS = [
   "signing_submission",
   "agent_signing_context",
   "agent_signing_prepare",
+  "agent_signing_submission",
   "agent_signing_relay",
   "agent_signing_finalize",
   "handle_signing_context",
   "handle_signing_prepare",
+  "handle_signing_submission",
   "handle_signing_relay",
   "handle_signing_finalize"
 ] as const

@@ -1,3 +1,4 @@
+import { registryProtocolVersion } from '@libro/core'
 import { NextRequest, NextResponse } from 'next/server'
 import { isHex, type Hex } from 'viem'
 import { pool } from '@/lib/db'
@@ -28,7 +29,7 @@ export async function PUT(
   let libroConfig
   let relayerConfig
   try {
-    libroConfig = getLibroServerConfig()
+    libroConfig = getLibroServerConfig('libro-v1')
     relayerConfig = getLibroRelayerConfig()
   } catch (error) {
     return NextResponse.json({
@@ -51,7 +52,7 @@ export async function PUT(
     transactionOpen = true
 
     const registrationResult = await client.query(
-      `SELECT transaction, chain_id, registry_address, transaction_hash, finalized_at, "publicationId"
+      `SELECT transaction, chain_id, registry_address, user_op_hash, transaction_hash, finalized_at, "publicationId"
        FROM libro_publish_registrations
        WHERE id = $1 AND "draftId" = $2 AND "userId" = $3
        FOR UPDATE`,
@@ -65,6 +66,9 @@ export async function PUT(
     }
 
     const registration = registrationResult.rows[0]
+    const protocol = registryProtocolVersion(registration.registry_address)
+    if (!protocol) throw new Error('Untrusted recorded Libro registry')
+    libroConfig = getLibroServerConfig(protocol)
     if (registration.finalized_at) {
       await client.query('ROLLBACK')
       transactionOpen = false
@@ -91,6 +95,11 @@ export async function PUT(
     }
 
     let transactionHash = registration.transaction_hash as string | null
+    if (!transactionHash && registration.user_op_hash) {
+      await client.query('ROLLBACK')
+      transactionOpen = false
+      return NextResponse.json({ success: false, message: 'Wallet submission is already pending' }, { status: 409 })
+    }
     if (!transactionHash) {
       // Serialize sends from the shared relayer EOA so concurrent requests cannot reuse a nonce.
       await client.query('SELECT pg_advisory_xact_lock($1)', [480_001])

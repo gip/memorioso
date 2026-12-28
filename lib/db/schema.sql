@@ -524,3 +524,80 @@ BEGIN
   RETURN NEW;
 END;
 $$;
+
+-- Publication revision projections (signed payloads remain immutable).
+ALTER TABLE publications ADD COLUMN root_publication_id BIGINT REFERENCES publications(id),
+  ADD COLUMN previous_publication_id BIGINT REFERENCES publications(id),
+  ADD COLUMN initially_published_at TIMESTAMPTZ,
+  ADD COLUMN revision_number INTEGER NOT NULL DEFAULT 1 CHECK (revision_number > 0);
+UPDATE publications SET root_publication_id = id, initially_published_at = COALESCE((signal->>'publication_date')::timestamptz, date);
+ALTER TABLE publications ALTER COLUMN initially_published_at SET DEFAULT CURRENT_TIMESTAMP, ALTER COLUMN initially_published_at SET NOT NULL;
+CREATE UNIQUE INDEX publications_successor ON publications(previous_publication_id) WHERE previous_publication_id IS NOT NULL;
+CREATE INDEX publications_family ON publications(root_publication_id, revision_number DESC);
+ALTER TABLE publication_policies ADD COLUMN root_publication_id BIGINT,
+  ADD COLUMN previous_publication_id BIGINT, ADD COLUMN initially_published_at TIMESTAMPTZ,
+  ADD COLUMN revision_number INTEGER NOT NULL DEFAULT 1 CHECK (revision_number > 0);
+UPDATE publication_policies SET root_publication_id = publication_id;
+CREATE INDEX publication_policies_family ON publication_policies(root_publication_id, revision_number DESC);
+ALTER TABLE drafts ADD COLUMN previous_publication_id BIGINT;
+ALTER TABLE pending_libro_publications ADD COLUMN previous_publication_id BIGINT;
+ALTER TABLE world_id_publish_challenges ADD COLUMN protocol_version TEXT NOT NULL DEFAULT 'libro-v1', ADD COLUMN registry_address VARCHAR(42);
+CREATE INDEX publication_access_grants_family_lookup ON publication_access_grants("publicationId", token_hash) WHERE settled_at IS NOT NULL;
+CREATE TABLE libro_handle_claim_requests (
+  id UUID PRIMARY KEY, "userId" INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  handle VARCHAR(32) NOT NULL, registry_address VARCHAR(42) NOT NULL, signal_hash VARCHAR(66) NOT NULL,
+  nonce VARCHAR(66), expires_at TIMESTAMPTZ, transaction JSONB, transaction_hash VARCHAR(66),
+  finalized_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+ALTER TABLE libro_handle_claims ADD COLUMN registry_address VARCHAR(42);
+ALTER TABLE libro_handle_claims DROP CONSTRAINT "libro_handle_claims_userId_key",
+  DROP CONSTRAINT libro_handle_claims_handle_key, DROP CONSTRAINT libro_handle_claims_handle_hash_key,
+  DROP CONSTRAINT libro_handle_claims_session_commitment_key;
+CREATE UNIQUE INDEX libro_handle_claims_registry_user ON libro_handle_claims("userId",registry_address) NULLS NOT DISTINCT;
+CREATE UNIQUE INDEX libro_handle_claims_registry_hash ON libro_handle_claims(handle_hash,registry_address) NULLS NOT DISTINCT;
+
+CREATE UNIQUE INDEX libro_handle_claims_registry_session ON libro_handle_claims(session_commitment,registry_address) NULLS NOT DISTINCT;
+
+ALTER TABLE drafts ADD COLUMN access_price_usd NUMERIC(10,6)
+  CHECK (access_price_usd IS NULL OR access_price_usd > 0);
+
+-- Legacy writers use ON CONFLICT ("userId"). Keep explicit registry claims
+-- separate so the same immutable binding can be recorded in both registries.
+CREATE TABLE libro_registry_handle_claims (
+  LIKE libro_handle_claims INCLUDING DEFAULTS INCLUDING IDENTITY INCLUDING INDEXES,
+  FOREIGN KEY ("userId") REFERENCES users(id) ON DELETE CASCADE
+);
+ALTER TABLE libro_registry_handle_claims ALTER COLUMN registry_address SET NOT NULL;
+WITH scoped AS (
+  DELETE FROM libro_handle_claims WHERE registry_address IS NOT NULL RETURNING *
+)
+INSERT INTO libro_registry_handle_claims SELECT * FROM scoped;
+ALTER TABLE libro_handle_claims ADD UNIQUE ("userId"),
+  ADD CHECK (registry_address IS NULL);
+
+-- Preserve the exact signed metadata even when recovering an older broadcast.
+ALTER TABLE publications ALTER COLUMN title TYPE TEXT, ALTER COLUMN subtitle TYPE TEXT;
+
+ALTER TABLE drafts ADD COLUMN edit_version INTEGER NOT NULL DEFAULT 0;
+CREATE FUNCTION bump_draft_edit_version() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  NEW.edit_version := OLD.edit_version + 1;
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER draft_edit_version BEFORE UPDATE ON drafts
+  FOR EACH ROW EXECUTE FUNCTION bump_draft_edit_version();
+
+ALTER TABLE pending_libro_publications ADD COLUMN draft_version INTEGER;
+ALTER TABLE world_id_publish_challenges ADD COLUMN draft_version INTEGER,
+  ADD COLUMN draft_access VARCHAR(16), ADD COLUMN draft_price NUMERIC(10,6);
+
+-- A later edit of the same draft can publish a successor. Keep older
+-- unversioned registrations in a single uniqueness group.
+ALTER TABLE libro_publish_registrations ADD COLUMN draft_version INTEGER;
+CREATE UNIQUE INDEX idx_libro_finalized_draft_version
+  ON libro_publish_registrations ("draftId", draft_version) NULLS NOT DISTINCT
+  WHERE finalized_at IS NOT NULL;
+DROP INDEX idx_libro_publish_registrations_one_finalized_draft;
+
+ALTER TABLE libro_handle_claim_requests ADD COLUMN user_op_hash VARCHAR(66);

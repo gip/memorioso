@@ -1,16 +1,21 @@
-// Device-local storage for a draft written before signing in. The editor keeps
-// anonymous work here and adopts it into the account on the next login, so a
-// first-time visitor can start typing without an account.
-//
-// This is deliberately a single slot: it holds the one unsaved draft in
-// progress, and is cleared as soon as that draft reaches the database.
-
-import { type PublicationContent } from '@/types';
+import { type PublicationAccess, type PublicationContent } from '@/types';
 import { isPublicationKind, type PublicationKind } from '@/lib/publication-kind';
 
 const LOCAL_DRAFT_KEY = 'memorioso.draft.local.v1';
 
+// Keep the original key for anonymous work that follows the writer through login.
+export type LocalDraftScope = { userId: number } & ({ publicationId: string } | { draftId: string });
+
+function storageKey(scope?: LocalDraftScope) {
+  if (!scope) return LOCAL_DRAFT_KEY;
+  const source = 'draftId' in scope ? `draft:${scope.draftId}` : `revision:${scope.publicationId}`;
+  return `${LOCAL_DRAFT_KEY}:${scope.userId}:${source}`;
+}
+
 export type LocalDraft = {
+  previousPublicationId?: string | null;
+  access?: PublicationAccess;
+  editVersion?: number;
   publicationType: PublicationKind;
   title: string;
   subtitle: string;
@@ -26,12 +31,12 @@ const isPublicationContent = (value: unknown): value is PublicationContent =>
  * is unavailable (SSR, private mode, disabled cookies), or when the stored value
  * is not a draft we recognise.
  */
-export const readLocalDraft = (): LocalDraft | null => {
+export const readLocalDraft = (scope?: LocalDraftScope): LocalDraft | null => {
   if (typeof window === 'undefined') {
     return null;
   }
   try {
-    const raw = window.localStorage.getItem(LOCAL_DRAFT_KEY);
+    const raw = window.localStorage.getItem(storageKey(scope));
     if (!raw) {
       return null;
     }
@@ -40,6 +45,9 @@ export const readLocalDraft = (): LocalDraft | null => {
       return null;
     }
     return {
+      ...(typeof parsed.previousPublicationId === 'string' ? { previousPublicationId: parsed.previousPublicationId } : {}),
+      ...(parsed.access === 'public' || parsed.access === 'gated' ? { access: parsed.access } : {}),
+      ...(Number.isSafeInteger(parsed.editVersion) ? { editVersion: parsed.editVersion } : {}),
       publicationType: isPublicationKind(parsed.publicationType) ? parsed.publicationType : 'article',
       title: typeof parsed.title === 'string' ? parsed.title : '',
       subtitle: typeof parsed.subtitle === 'string' ? parsed.subtitle : '',
@@ -53,30 +61,39 @@ export const readLocalDraft = (): LocalDraft | null => {
 
 /** Persists the draft locally. Storage failures must never break the editor. */
 export const writeLocalDraft = (
-  draft: Omit<LocalDraft, 'savedAt' | 'publicationType'> & { publicationType?: PublicationKind }
+  draft: Omit<LocalDraft, 'savedAt' | 'publicationType'> & { publicationType?: PublicationKind },
+  scope?: LocalDraftScope,
+  expected?: LocalDraft | null,
 ): boolean => {
   if (typeof window === 'undefined') {
     return false;
   }
   try {
+    if (expected !== undefined && !matchesLocalDraft(scope, expected)) return false;
     const payload: LocalDraft = {
       ...draft,
       publicationType: draft.publicationType || 'article',
       savedAt: new Date().toISOString(),
     };
-    window.localStorage.setItem(LOCAL_DRAFT_KEY, JSON.stringify(payload));
+    window.localStorage.setItem(storageKey(scope), JSON.stringify(payload));
     return true;
   } catch {
     return false;
   }
 };
 
-export const clearLocalDraft = (): void => {
+// Another tab may have saved a newer copy while a request was in flight.
+function matchesLocalDraft(scope: LocalDraftScope | undefined, expected: LocalDraft | null) {
+  return JSON.stringify(readLocalDraft(scope)) === JSON.stringify(expected);
+}
+
+export const clearLocalDraft = (scope?: LocalDraftScope, expected?: LocalDraft): void => {
   if (typeof window === 'undefined') {
     return;
   }
   try {
-    window.localStorage.removeItem(LOCAL_DRAFT_KEY);
+    if (expected && !matchesLocalDraft(scope, expected)) return;
+    window.localStorage.removeItem(storageKey(scope));
   } catch {
     // Nothing to do: the draft is already saved server-side by every caller.
   }

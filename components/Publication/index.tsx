@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { PublicationRecord as PublicationType, Proof as ProofType } from '@/lib/db/objects'
 import {
+  isImportedProof,
   isLibroAgentProof,
   isLegacyPublication,
   LEGACY_VERIFICATION_UNAVAILABLE_MESSAGE,
@@ -168,7 +169,8 @@ export const Publication = ({
   const titleOrExcerpt = title || extractReadableText(content)
   const isLegacy = isLegacyPublication(publication)
   const verifyHref = !isLegacy ? proofLink : undefined
-  const isAgentAuthored = isLibroAgentProof(proof)
+  const isAgentAuthored = isLibroAgentProof(proof) ||
+    (isImportedProof(proof) && proof.manifest.registration.authorship_class === 'agent')
   const authorHref = `/@${publication.author_handle_libro}`
   const publicationKind = getPublicationKind(publication)
   const manifestId = embedManifest ? manifestElementId(embedManifest.registration.signal_hash) : null

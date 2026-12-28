@@ -47,19 +47,24 @@ Store rotated refresh tokens atomically and avoid concurrent refresh races.
 ## Human publication in a product
 
 Call `whoami({})` after OAuth. It returns `identityId`, `authorId`, `handle`, `name`, `bio`,
-`authorReference`, and `scopes`. Build a v2 payload using these author values. For example, in
+`authorReference`, and `scopes`. Build a v3 payload using these author values. For example, in
 this workspace:
 
 ```ts
-import { hashLibroHandle, parseLibroPublication } from '@libro/core'
+import { hashLibroHandle, parseLibroPublication, requireV2Registry } from '@libro/core'
 
+const date = new Date().toISOString()
 const publication = parseLibroPublication({
-  publication_schema: 'libro-publication-v2',
-  libro_protocol_version: 'libro-v1',
+  publication_schema: 'libro-publication-v3',
+  libro_protocol_version: 'libro-v2',
+  publication_registry: requireV2Registry(),
+  previous_publication: null,
+  revision_number: 1,
+  initially_published_at: date,
   world_id_protocol_version: '4.0',
   world_id_proof_type: 'session',
   world_id_credential_policy: 'orb',
-  publication_date: new Date().toISOString(),
+  publication_date: date,
   author_name_libro: me.name,
   author_handle_libro: me.handle,
   author_handle_hash_libro: hashLibroHandle(me.handle),
@@ -72,10 +77,21 @@ const publication = parseLibroPublication({
 
 Here `me` is the authenticated `whoami` result and `title`, `subtitle`, and `html` are the
 author's current draft strings. `author_reference` is optional; omit it unless needed, or copy
-the exact `authorReference` from `whoami`. Never synthesize a namespace. V2 has no
+the exact `authorReference` from `whoami`. Never synthesize a namespace. V3 has no
 `author_id_libro`. Title and subtitle are strings (possibly empty), and either a nonempty title
 or readable body text is required. The date must be no later than the server's current time
 and no older than five minutes when creating a challenge; account for client clock skew.
+
+Configure both approved World Chain registry addresses before calling `requireV2Registry()`.
+Limit the title and subtitle to 255 characters each.
+
+To revise a publication, use `get_publication_versions({publicationId})` for the history and
+`get_publication_revision_status({publicationId})` to confirm the predecessor is still current.
+Read that record with `get_publication`. Set `previous_publication` to its chain ID (480),
+registry address and signal hash, keep `revision.initiallyPublishedAt` and the publication kind,
+and increment `revision.revisionNumber`. Set a fresh publication date. If the head changed,
+preserve the draft and resolve the newer version before signing. Lists default to finalized
+heads. Use `includeVersions: true` for historical results.
 
 1. Call `create_human_publication({publication, clientReference})` with OAuth `publish`.
    Use a stable product operation ID as `clientReference` (1–256 characters) and persist the
@@ -87,7 +103,7 @@ and no older than five minutes when creating a challenge; account for client clo
    backoff. States are `awaiting_signature`, `prepared`, `expired`, and `finalized`; the result
    includes nullable `registrationId`, `transactionHash`, and `publicationId`.
 4. Stop foreground polling on cancellation or navigation and offer resume. `prepared` is
-   recoverable past the initial five-minute window: reopen the stored signing URL to resume
+   recoverable past the initial five-minute window: reopen the signing URL returned by status or the stored signing URL to resume
    its transaction. Do not create another proof or broadcast a second transaction.
 5. On `finalized`, fetch `get_publication({publicationId})` and attach that ID to your product's
    feed or document. A transaction hash or completed browser redirect alone is not success.
@@ -121,7 +137,7 @@ previous operation's outcome; changed content requires a new payload and human s
 2. Inspect `list_agent_registrations({})` with `profile` scope for registration hash, addresses,
    scope, validity, expiry, and revocation. Keep the agent private key in an appropriate secret
    store, and check that the registration permits the intended operation.
-3. Build a `libro-agent-publication-v2` payload and sign the exact EIP-712 `AgentDocument` typed
+3. Build a `libro-agent-publication-v3` payload and sign the exact EIP-712 `AgentDocument` typed
    data with the registered agent key. Call `publish_agent_document` with `stage: "prepare"`,
    `publication`, a 32-byte hex `documentNonce`, Unix-seconds integer `signedAt`, and `signature`.
 4. Broadcast the returned prepared transaction. Finalize with `stage: "finalize"`,
@@ -133,9 +149,12 @@ previous operation's outcome; changed content requires a new payload and human s
    Record success only after a matching on-chain `AgentRevoked` event is confirmed.
 
 Use `createLibroAgentDocumentTypedData` and `createLibroAgentDocumentFinalizationTypedData`
-from `@libro/core` when available. Agent v2 payloads use `libro_agent_protocol_version`,
+from `@libro/core` when available. Agent v3 payloads use `libro_agent_protocol_version: "libro-agent-v2"`,
 `authorship_claim: "human_authorized_agent"`, `agent_address`, and `agent_registration_hash`
 alongside the author and publication fields; they do not reuse the human World ID fields.
+Include the same registry and revision fields as a human publication and use the exact
+`author_reference` from the authorization. A v1 authorization requires fresh v2 authorization.
+Agents may revise only an agent publication under the same handle.
 Do not guess typed-data domains, field order, expiry limits, or nonce rules.
 Read the deployed sources `libro/service/lib/agent-documents.ts`,
 `libro/service/lib/agent-registrations.ts`, and `libro/core/src/index.ts` (via OpenShip if needed)

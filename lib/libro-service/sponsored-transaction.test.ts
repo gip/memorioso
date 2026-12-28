@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MiniKit } from '@worldcoin/minikit-js'
 import { CommandUnavailableError, Command } from '@worldcoin/minikit-js/commands'
 import { sendSponsoredWorldTransaction } from './sponsored-transaction'
@@ -7,7 +7,23 @@ vi.mock('@worldcoin/minikit-js', () => ({ MiniKit: { isInstalled: vi.fn(), sendT
 const transaction = { chainId: 480, transactions: [{ to: '0x1', data: '0x2', value: '0x0' }] }
 
 describe('automatic gas sponsorship', () => {
-  beforeEach(() => { vi.resetAllMocks() })
+  beforeEach(() => {
+    vi.resetAllMocks()
+    vi.stubGlobal('window', {
+      WorldApp: { supported_commands: [{ name: Command.SendTransaction, supported_versions: [2] }] },
+    })
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('uses Libro without requesting a wallet transaction on a v1-only client', async () => {
+    vi.mocked(MiniKit.isInstalled).mockReturnValue(true)
+    vi.stubGlobal('window', {
+      WorldApp: { supported_commands: [{ name: Command.SendTransaction, supported_versions: [1] }] },
+    })
+    expect(await sendSponsoredWorldTransaction(transaction)).toBeNull()
+    expect(MiniKit.sendTransaction).not.toHaveBeenCalled()
+  })
+
   it('uses Libro outside World App without opening a wallet', async () => {
     vi.mocked(MiniKit.isInstalled).mockReturnValue(false)
     expect(await sendSponsoredWorldTransaction(transaction)).toBeNull()

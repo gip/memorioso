@@ -1,5 +1,15 @@
 # Libro Chrome Extension
 
+Set `NEXT_PUBLIC_LIBRO_V1_REGISTRY_ADDRESS` and `NEXT_PUBLIC_LIBRO_V2_REGISTRY_ADDRESS`
+to the two verified World Chain deployments in `.env.stage.local` or `.env.production.local`
+under `libro/chrome-extension`. The older `NEXT_PUBLIC_LIBRO_REGISTRY_ADDRESS` is a v1 alias.
+Both addresses must be distinct and nonzero. Rebuild after a change.
+
+GitHub Actions uses repository variables `STAGE_LIBRO_V1_REGISTRY_ADDRESS` and
+`STAGE_LIBRO_V2_REGISTRY_ADDRESS` on pushes to `stage`. Pushes to `main` use
+`LIBRO_V1_REGISTRY_ADDRESS` and `LIBRO_V2_REGISTRY_ADDRESS`. Each push packages its own
+environment. Pull requests exercise both builds using test vectors and never upload those packages.
+
 The production build uses `https://www.memorioso.xyz`:
 
 ```sh

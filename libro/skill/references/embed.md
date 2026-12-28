@@ -34,12 +34,12 @@ The timestamp is the publication time normalized to UTC minute precision. The si
 
 ## Manifest
 
-`publication` is the complete canonical direct-human `libro-publication-v1` / `libro-publication-v2`
-or agent `libro-agent-publication-v1` / `libro-agent-publication-v2` object. The v1 embed envelope
-supports all four payload variants. `registration` contains:
+The `libro-embed-v1` envelope accepts historical v1 and v2 payloads and current
+`libro-publication-v3` and `libro-agent-publication-v3` payloads. Include the complete
+signed publication and these registration fields.
 
-- `chain_id`: `480`
-- `registry_address`: the approved Libro v1 registry
+- `chain_id` is 480.
+- `registry_address` is the approved registry where this version was registered.
 - `signal_hash`: the World ID signal field hash
 - `handle_hash`: `keccak256` of the normalized author handle
 - `authorship_class`: `human` or `agent`, matching the payload and claim
@@ -54,12 +54,15 @@ Libro embed v1 proves readable text rather than exact markup. Parse both the sig
 ## Verification
 
 1. Require exactly one referenced `application/libro+json` data block.
-2. Validate `libro-embed-v1` and the matching authorship pair: `human-signed` with either direct-human publication schema, or `human-authorized-agent` with either agent publication schema.
+2. Validate `libro-embed-v1` and the matching authorship pair: `human-signed` with a direct-human publication schema, or `human-authorized-agent` with an agent publication schema.
 3. Compare normalized embedded and signed readable text.
 4. Canonicalize the publication, recompute its signal hash and normalized handle hash.
 5. Require World Chain `480` and an approved registry address.
 6. Call `LibroRegistry.verifyHumanDocument(signalHash, handleHash)` for humans or `verifyAgentDocument(signalHash, handleHash)` for agents.
 7. Require the declared receipt to contain the matching `HumanDocumentRegistered` or `AgentDocumentRegistered` event, including the exact signal and handle, from that registry.
+
+8. For v3 updates also match the predecessor, successor, handle and revision number in
+   `PublicationUpdated`. Check the current head separately from the exact version proof.
 
 For a plain-text declaration, resolve its manifest first and additionally require the boundary's full signal hash, author handle, UTC minute timestamp, and normalized body text to match it.
 

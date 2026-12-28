@@ -4,6 +4,7 @@ import {
   assertDestructiveMigrationConfirmed,
   buildMigrationPlan,
   createMigrationConfig,
+  migrationBatches,
   parseMigrationArguments,
   parseMigrationFileNames,
   selectMigrationDatabaseUrl,
@@ -19,6 +20,16 @@ it('requires an explicit backup confirmation for destructive migration 013', () 
 })
 
 describe('database migration runner', () => {
+  it.each([5, 25])('commits revision migration %i with its compatibility fix', version => {
+    const pair = parseMigrationFileNames([
+      String(version).padStart(3, '0') + '_publication_revisions.sql',
+      String(version + 1).padStart(3, '0') + '_revision_compatibility.sql',
+    ])
+    expect(migrationBatches(pair)).toEqual([pair])
+    expect(migrationBatches(pair.slice(1))).toEqual([[pair[1]]])
+    expect(() => migrationBatches([pair[0]])).toThrow('Missing paired migration')
+  })
+
   it('accepts an isolated migration directory, table, lock, and application name', () => {
     const config = parseMigrationArguments([
       '--directory', 'libro/service/db/migrations',

@@ -63,6 +63,23 @@ describe.skipIf(!url)('legacy publication copy with Postgres', () => {
     expect((await source.query('SELECT access FROM publication_policies WHERE publication_id=7')).rows[0].access).toBe('gated')
     expect((await target.query("SELECT nextval(pg_get_serial_sequence('libro_publications','id')) id")).rows[0].id).toBe('8')
   })
+  it('preserves legacy and registry-specific claims for one identity across repeated copies', async () => {
+    const owner = (await source.query(`INSERT INTO users (handle,world_id_session_id,world_id_session_commitment)
+      VALUES ('ada',$1,$2) RETURNING id`, ['session_' + 'a'.repeat(128), '0x' + 'a'.repeat(64)])).rows[0].id
+    await source.query(`INSERT INTO authors ("userId",name,handle) VALUES ($1,'Ada','ada')`, [owner])
+    await source.query(`INSERT INTO libro_handle_claims ("userId",handle,handle_hash,session_commitment,transaction_hash,finalized_at)
+      VALUES ($1,'ada','hash','commitment','legacy',now())`, [owner])
+    const registry = '0x' + '2'.repeat(40)
+    await source.query(`INSERT INTO libro_registry_handle_claims
+      ("userId",handle,handle_hash,session_commitment,transaction_hash,finalized_at,registry_address)
+      VALUES ($1,'ada','hash','commitment','scoped',now(),$2)`, [owner, registry])
+    for (let pass = 0; pass < 2; pass++) {
+      const result = await copyAll(source, target, { dryRun: false, linkSourceIdentities: false })
+      expect(result.targetCounts.handles).toBe(2)
+    }
+    expect((await target.query('SELECT transaction_hash FROM libro_handle_claims')).rows).toEqual([{transaction_hash:'legacy'}])
+    expect((await target.query('SELECT registry_address FROM libro_registry_handle_claims')).rows).toEqual([{registry_address:registry}])
+  })
   it('does not reinterpret a malformed modern proof as a historical proof', async () => {
     await source.query("UPDATE publications SET proof=proof || '{\"protocol_version\":\"4.0\"}'::jsonb WHERE id=7")
     await expect(copyAll(source,target,{dryRun:true,linkSourceIdentities:false})).rejects.toThrow()

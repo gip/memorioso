@@ -1,5 +1,7 @@
 'use client'
 
+import { ClaimClient } from '@/components/Libro/ClaimClient'
+
 import { browserMcp } from '@/lib/libro-service/browser-mcp'
 
 import { WorldIdSessionWidget } from '@/components/WorldIdSessionWidget'
@@ -11,26 +13,27 @@ import {
   type IDKitResultSession,
   type RpContext,
 } from '@worldcoin/idkit'
-import { sendSponsoredWorldTransaction } from '@/lib/libro-service/sponsored-transaction'
+import { submitPreparedSigning, type PreparedSigning } from '@/lib/libro-service/wallet-submission'
 import { waitForUserOperation } from '@/lib/libro-service/wallet-receipt'
 
 type SigningContext = {
   appId: `app_${string}`
   environment: 'production' | 'staging'
   rpContext: RpContext
+  publication?: { initially_published_at?: string; publication_date: string; revision_number?: number; previous_publication?: { signal_hash: string } | null }
   signalHash: string
   signalText: string
   existingSessionId: `session_${string}`
 }
 
-type Prepared = { registrationId: string; transaction: Transaction; transactionHash?: string; publicationId?: string; userOpHash?: string; submissionMethod?: 'world_wallet' | 'libro_relayer' }
-
-type Transaction = {
-  chainId: number
-  transactions: Array<{ to: string; data: string; value: string }>
+type Prepared = PreparedSigning & {
+  registrationId: string
+  publicationId?: string | null
+  submissionMethod?: 'world_wallet' | 'libro_relayer' | null
 }
 
 export function SigningClient({ capability, mobilePublication }: { capability: string; mobilePublication?: { draftId: string; kind: 'article' | 'short' } }) {
+  const [claim, setClaim] = useState<{ capability: string; signal: string } | null>(null)
   const [context, setContext] = useState<SigningContext | null>(null)
   const [open, setOpen] = useState(false)
   const [status, setStatus] = useState('Starting World ID signing…')
@@ -56,31 +59,22 @@ export function SigningClient({ capability, mobilePublication }: { capability: s
       return
     }
 
-    let submissionMethod = prepared.submissionMethod || 'libro_relayer'
-    let transactionHash = prepared.transactionHash
-    let userOpHash = prepared.userOpHash
-    if (!transactionHash && userOpHash) {
-      submissionMethod = 'world_wallet'
-      transactionHash = await waitForUserOperation(userOpHash)
-    }
-    if (!transactionHash) {
-      setStatus('Submitting the registration…')
-      userOpHash = await sendSponsoredWorldTransaction(prepared.transaction) || undefined
-      if (userOpHash) {
-        submissionMethod = 'world_wallet'
-        await browserMcp<unknown>('signing_submission', { capability, registrationId: prepared.registrationId, userOpHash })
+    setStatus('Submitting the registration…')
+    const request = { capability, registrationId: prepared.registrationId }
+    const { transactionHash, userOpHash } = await submitPreparedSigning(prepared.registrationId, prepared, {
+      save: hash => browserMcp('signing_submission', { ...request, userOpHash: hash }),
+      relay: () => {
+        setStatus('Requesting Libro-sponsored gas…')
+        return browserMcp<{ transactionHash: string }>('signing_relay', request)
+      },
+      wait: hash => {
         setStatus('Waiting for World Chain confirmation…')
-        transactionHash = await waitForUserOperation(userOpHash)
-      }
-    }
-    if (!transactionHash) {
-      setStatus('Requesting Libro-sponsored gas…')
-      const relayed = await browserMcp<{ transactionHash: string }>('signing_relay', { capability, registrationId: prepared.registrationId })
-      transactionHash = relayed.transactionHash
-      submissionMethod = 'libro_relayer'
-    }
+        return waitForUserOperation(hash)
+      },
+    })
+    const submissionMethod = userOpHash ? 'world_wallet' : prepared.submissionMethod ?? 'libro_relayer'
     setStatus('Finalizing the canonical publication…')
-    const finalized = await browserMcp<{ publicationId: string }>('signing_finalize', { capability, registrationId: prepared.registrationId, submissionMethod, transactionHash, userOpHash })
+    const finalized = await browserMcp<{ publicationId: string }>('signing_finalize', { ...request, submissionMethod, transactionHash, userOpHash })
     setPublicationId(finalized.publicationId)
     setStatus('Published')
   }, [capability])
@@ -90,7 +84,9 @@ export function SigningClient({ capability, mobilePublication }: { capability: s
     setError('')
     setStatus('Starting World ID signing…')
     try {
-      const body = await browserMcp<SigningContext & { prepared?: Prepared }>('signing_context', { capability })
+      const body = await browserMcp<SigningContext & { prepared?: Prepared; claim?: { capability: string; signal: string } }>('signing_context', { capability })
+      if (body.claim) { setClaim(body.claim); setStatus('Claim your handle before publishing.'); return }
+      setClaim(null)
       if (body.prepared) await complete(body.prepared)
       else { setContext(body); setOpen(true) }
     } catch (reason) {
@@ -107,7 +103,9 @@ export function SigningClient({ capability, mobilePublication }: { capability: s
 
   return (
     <div>
+      {claim && <ClaimClient autoStart capability={claim.capability} signal={claim.signal} onComplete={() => { setClaim(null); void begin() }} />}
       {error && <Button type="button" onClick={begin}>Try again</Button>}
+      {context?.publication?.previous_publication && <p>Publish update · Version {context.publication.revision_number}. Initially published {context.publication.initially_published_at}. Update date {context.publication.publication_date}.</p>}
       {status && <p>{status}</p>}
       {error && <p role="alert">{error}</p>}
       {publicationId && <p>Your publication is signed and published.</p>}

@@ -129,15 +129,31 @@ async function mapServiceFeed(input: {
     kind: input.type,
   })
   if (summaries.length === 0) return []
-  const policies = await pool.query(
-    `SELECT publication_id::text, access FROM publication_policies
-     WHERE publication_id = ANY($1::bigint[])`,
-    [summaries.map((item) => item.id)],
+  // If a webhook is still in transit, show only the newest version that
+  // already has a local policy. Fetch those excerpts together, without bodies.
+  const policies = await pool.query<{ requested: string; id: string; access: PublicationAccess }>(
+    `SELECT requested.id::text AS requested, policy.publication_id::text AS id, policy.access
+     FROM unnest($1::bigint[], $2::bigint[]) AS requested(id, root_id)
+     CROSS JOIN LATERAL (
+       SELECT publication_id, access FROM publication_policies
+       WHERE publication_id = requested.id OR root_publication_id = requested.root_id
+          OR (root_publication_id IS NULL AND publication_id = requested.root_id)
+       ORDER BY (publication_id = requested.id) DESC, revision_number DESC LIMIT 1
+     ) policy`,
+    [summaries.map(item => item.id), summaries.map(item => item.revision?.rootPublicationId ?? item.id)],
   )
-  const byId = new Map(policies.rows.map((row) => [String(row.publication_id), row.access === 'gated' ? 'gated' as const : 'public' as const]))
-  return summaries.flatMap((summary) => {
-    const access = byId.get(summary.id)
-    return access ? [serviceSummaryToPublicationInfo(summary, access)] : []
+  const byId = new Map(policies.rows.map(row => [row.requested, row]))
+  const fallbackIds = policies.rows.filter(row => row.requested !== row.id).map(row => row.id)
+  const fallback = fallbackIds.length ? await listServicePublications({
+    authorId: input.authorId, kind: input.type, offset: 0, limit: fallbackIds.length,
+    includeVersions: true, publicationIds: fallbackIds,
+  }) : []
+  const previous = new Map(fallback.map(item => [item.id, item]))
+  return summaries.flatMap(summary => {
+    const policy = byId.get(summary.id)
+    if (!policy) return []
+    const visible = policy.id === summary.id ? summary : previous.get(policy.id)
+    return visible ? [serviceSummaryToPublicationInfo(visible, policy.access)] : []
   })
 }
 
@@ -190,10 +206,14 @@ export const getAuthors = cache(async (userId: string): Promise<Author[]> => {
   }
 })
 
+export const getProjectedPublication = cache(async (publicationId: string) => {
+  if (!await getLocalPolicy(publicationId)) return null
+  return getServicePublication(publicationId)
+})
+
 export const getPublication = cache(async (publicationId: string): Promise<PublicationRecord | null> => {
   if (libroServiceReadsEnabled()) {
-    if (!await getLocalPolicy(publicationId)) return null
-    const record = await getServicePublication(publicationId)
+    const record = await getProjectedPublication(publicationId)
     return record ? serviceRecordToPublication(record) : null
   }
   const client = await pool.connect()
@@ -251,8 +271,7 @@ export const getPublicationBySignalHash = cache(async (
 
 export const getProof = cache(async (publicationId: string): Promise<Proof | null> => {
   if (libroServiceReadsEnabled()) {
-    if (!await getLocalPolicy(publicationId)) return null
-    const record = await getServicePublication(publicationId)
+    const record = await getProjectedPublication(publicationId)
     return record ? serviceRecordProof(record) : null
   }
   const client = await pool.connect()
@@ -310,7 +329,7 @@ export const getPublicationsByAuthor = cache(async (
     const { rows } = await client.query(
       `SELECT ${PUBLICATION_INFO_COLUMNS}
        FROM publications
-       WHERE "authorId" = $1
+       WHERE NOT EXISTS (SELECT 1 FROM publications successor WHERE successor.previous_publication_id = publications.id) AND "authorId" = $1
          AND ($4 = 'all'
            OR ($4 = 'article' AND NULLIF(BTRIM(signal->>'publication_title'), '') IS NOT NULL)
            OR ($4 = 'short' AND NULLIF(BTRIM(signal->>'publication_title'), '') IS NULL))
@@ -336,7 +355,7 @@ export const getAuthorPublicationCounts = cache(async (authorId: string): Promis
          COUNT(*) FILTER (WHERE NULLIF(BTRIM(signal->>'publication_title'), '') IS NOT NULL) AS article,
          COUNT(*) FILTER (WHERE NULLIF(BTRIM(signal->>'publication_title'), '') IS NULL) AS short
        FROM publications
-       WHERE "authorId" = $1`,
+       WHERE NOT EXISTS (SELECT 1 FROM publications successor WHERE successor.previous_publication_id = publications.id) AND "authorId" = $1`,
       [authorId]
     )
 
@@ -360,9 +379,10 @@ export const getLatestPublications = cache(async (
     const { rows } = await client.query(
       `SELECT ${PUBLICATION_INFO_COLUMNS}
        FROM publications
-       WHERE $3 = 'all'
+       WHERE NOT EXISTS (SELECT 1 FROM publications successor WHERE successor.previous_publication_id = publications.id)
+         AND ($3 = 'all'
           OR ($3 = 'article' AND NULLIF(BTRIM(signal->>'publication_title'), '') IS NOT NULL)
-          OR ($3 = 'short' AND NULLIF(BTRIM(signal->>'publication_title'), '') IS NULL)
+          OR ($3 = 'short' AND NULLIF(BTRIM(signal->>'publication_title'), '') IS NULL))
        ORDER BY date DESC
        LIMIT $1 OFFSET $2`,
       [limit, offset, type]
@@ -389,7 +409,7 @@ export const getPublicationsByUser = async (
     const { rows } = await client.query(
       `SELECT ${PUBLICATION_INFO_COLUMNS}
        FROM publications
-       WHERE "userId" = $1
+       WHERE "userId" = $1 AND NOT EXISTS (SELECT 1 FROM publications successor WHERE successor.previous_publication_id = publications.id)
        ORDER BY date DESC
        LIMIT $2 OFFSET $3`,
       [userId, limit, offset]

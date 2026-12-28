@@ -9,6 +9,7 @@ export type PreparedSigning = {
 
 type Submission = { transactionHash: string; userOpHash?: string }
 const pending = new Map<string, Promise<Submission>>()
+const unacknowledged = new Map<string, string>()
 
 type SigningActions = {
   save: (hash: string) => Promise<unknown>
@@ -26,19 +27,28 @@ export function submitPreparedSigning(
   if (active) return active
 
   async function submit() {
-    if (prepared.transactionHash) return { transactionHash: prepared.transactionHash, userOpHash: prepared.userOpHash ?? undefined }
     // Keep only the operation hash while the server acknowledgement is outstanding.
     const key = 'libro:wallet:' + id
+    function clearSavedOperation() {
+      unacknowledged.delete(id)
+      try { localStorage.removeItem(key) } catch { /* Already saved on the server. */ }
+    }
+    if (prepared.transactionHash) {
+      clearSavedOperation()
+      return { transactionHash: prepared.transactionHash, userOpHash: prepared.userOpHash ?? undefined }
+    }
     let hash = prepared.userOpHash
     if (!hash) {
-      try { hash = localStorage.getItem(key) } catch { /* Storage may be unavailable. */ }
+      hash = unacknowledged.get(id)
+      try { hash ??= localStorage.getItem(key) } catch { /* Storage may be unavailable. */ }
       hash ??= await send()
       if (hash === null && relay) return relay()
       if (!hash || !/^0x[0-9a-f]{64}$/i.test(hash)) throw new Error('Invalid wallet operation hash')
-      try { localStorage.setItem(key, hash) } catch { /* Persist on the server below. */ }
+      unacknowledged.set(id, hash)
+      try { localStorage.setItem(key, hash) } catch { /* Same-page retries can still recover. */ }
       await save(hash)
     }
-    try { localStorage.removeItem(key) } catch { /* Already saved on the server. */ }
+    clearSavedOperation()
     return { userOpHash: hash, transactionHash: await wait(hash) }
   }
 

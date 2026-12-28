@@ -13,7 +13,7 @@ import {
   type IDKitResultSession,
   type RpContext,
 } from '@worldcoin/idkit'
-import { sendSponsoredWorldTransaction } from '@/lib/libro-service/sponsored-transaction'
+import { submitPreparedSigning, type PreparedSigning } from '@/lib/libro-service/wallet-submission'
 import { waitForUserOperation } from '@/lib/libro-service/wallet-receipt'
 
 type SigningContext = {
@@ -26,11 +26,10 @@ type SigningContext = {
   existingSessionId: `session_${string}`
 }
 
-type Prepared = { registrationId: string; transaction: Transaction; transactionHash?: string; publicationId?: string; userOpHash?: string; submissionMethod?: 'world_wallet' | 'libro_relayer' }
-
-type Transaction = {
-  chainId: number
-  transactions: Array<{ to: string; data: string; value: string }>
+type Prepared = PreparedSigning & {
+  registrationId: string
+  publicationId?: string | null
+  submissionMethod?: 'world_wallet' | 'libro_relayer' | null
 }
 
 export function SigningClient({ capability, mobilePublication }: { capability: string; mobilePublication?: { draftId: string; kind: 'article' | 'short' } }) {
@@ -60,31 +59,22 @@ export function SigningClient({ capability, mobilePublication }: { capability: s
       return
     }
 
-    let submissionMethod = prepared.submissionMethod || 'libro_relayer'
-    let transactionHash = prepared.transactionHash
-    let userOpHash = prepared.userOpHash
-    if (!transactionHash && userOpHash) {
-      submissionMethod = 'world_wallet'
-      transactionHash = await waitForUserOperation(userOpHash)
-    }
-    if (!transactionHash) {
-      setStatus('Submitting the registration…')
-      userOpHash = await sendSponsoredWorldTransaction(prepared.transaction) || undefined
-      if (userOpHash) {
-        submissionMethod = 'world_wallet'
-        await browserMcp<unknown>('signing_submission', { capability, registrationId: prepared.registrationId, userOpHash })
+    setStatus('Submitting the registration…')
+    const request = { capability, registrationId: prepared.registrationId }
+    const { transactionHash, userOpHash } = await submitPreparedSigning(prepared.registrationId, prepared, {
+      save: hash => browserMcp('signing_submission', { ...request, userOpHash: hash }),
+      relay: () => {
+        setStatus('Requesting Libro-sponsored gas…')
+        return browserMcp<{ transactionHash: string }>('signing_relay', request)
+      },
+      wait: hash => {
         setStatus('Waiting for World Chain confirmation…')
-        transactionHash = await waitForUserOperation(userOpHash)
-      }
-    }
-    if (!transactionHash) {
-      setStatus('Requesting Libro-sponsored gas…')
-      const relayed = await browserMcp<{ transactionHash: string }>('signing_relay', { capability, registrationId: prepared.registrationId })
-      transactionHash = relayed.transactionHash
-      submissionMethod = 'libro_relayer'
-    }
+        return waitForUserOperation(hash)
+      },
+    })
+    const submissionMethod = userOpHash ? 'world_wallet' : prepared.submissionMethod ?? 'libro_relayer'
     setStatus('Finalizing the canonical publication…')
-    const finalized = await browserMcp<{ publicationId: string }>('signing_finalize', { capability, registrationId: prepared.registrationId, submissionMethod, transactionHash, userOpHash })
+    const finalized = await browserMcp<{ publicationId: string }>('signing_finalize', { ...request, submissionMethod, transactionHash, userOpHash })
     setPublicationId(finalized.publicationId)
     setStatus('Published')
   }, [capability])

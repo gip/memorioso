@@ -218,7 +218,9 @@ describe.skipIf(!test.url)('Libro cutover with Postgres', () => {
     expect(await publicationStatus({ principal, challengeId: item.value.challengeId }))
       .toMatchObject({ state: 'prepared', signingUrl: item.value.signingUrl })
     const resume = await signingContext(new Request('https://libro.test'), item.capability)
-    expect(resume).toMatchObject({ prepared: { registrationId: prepared.registrationId, userOpHash: hash('b') } })
+    const saved = { registrationId: prepared.registrationId, userOpHash: hash('b'), submissionMethod: 'world_wallet' }
+    expect(resume).toMatchObject({ prepared: saved })
+    expect(await prepareSigning(item.capability, item.proof)).toMatchObject(saved)
     const input = { registrationId: prepared.registrationId, submissionMethod: 'world_wallet' as const, transactionHash: hash('c') }
     const first = await finalizeSigning(item.capability, input)
     expect(await finalizeSigning(item.capability, input)).toEqual(first)

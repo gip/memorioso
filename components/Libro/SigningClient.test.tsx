@@ -94,32 +94,56 @@ describe('automatic publication signing', () => {
   })
 })
 
-describe.each(['handle', 'agent'])('%s signing recovery', kind => {
-  const capability = 'cap'
-  const prefix = kind + '_signing_'
+describe.each(['handle', 'agent', 'publication'])('%s signing recovery', kind => {
+  const capability = 'test-capability'
+  const prefix = kind === 'publication' ? 'signing_' : kind + '_signing_'
   const userOpHash = '0x' + 'a'.repeat(64)
   const transactionHash = '0x' + 'b'.repeat(64)
-  const prepared = { transaction: { chainId: 480 }, ...(kind === 'handle' ? { requestId: 'claim' } : { registrationId: 'agent' }) }
+  const prepared = { transaction: { chainId: 480 }, ...(kind === 'handle' ? { requestId: 'claim' } : { registrationId: kind }) }
+  const request = kind === 'publication' ? { capability, registrationId: kind } : { capability }
+  const key = 'libro:wallet:' + ('requestId' in prepared ? prepared.requestId : prepared.registrationId)
 
   async function start() {
+    if (kind === 'publication') {
+      const retry = container.querySelector('button')
+      if (retry) await act(async () => retry.click())
+      else await mount()
+      return
+    }
     const Client = kind === 'handle' ? ClaimClient : AgentSigningClient
     await act(async () => root.render(<Client capability={capability} signal="signal" />))
     await act(async () => container.querySelector('button')!.click())
   }
 
-  it('saves before polling and retries a lost acknowledgement without resubmitting', async () => {
+  it.each([true, false])('retries a lost acknowledgement without resubmitting (storage available: %s)', async available => {
+    if (!available) vi.stubGlobal('localStorage', undefined)
     fetcher.mockResolvedValueOnce({ prepared }).mockRejectedValueOnce(new Error('offline'))
     vi.mocked(sendSponsoredWorldTransaction).mockResolvedValue(userOpHash)
     await start()
     expect(waitForUserOperation).not.toHaveBeenCalled()
-    fetcher.mockResolvedValueOnce({ prepared }).mockResolvedValueOnce({}).mockResolvedValueOnce({})
+    if (available) expect(localStorage.getItem(key)).toBe(userOpHash)
+    fetcher.mockResolvedValueOnce({ prepared }).mockResolvedValueOnce({ saved: true }).mockResolvedValueOnce({ publicationId: '123' })
     vi.mocked(waitForUserOperation).mockResolvedValue(transactionHash)
     await start()
     expect(sendSponsoredWorldTransaction).toHaveBeenCalledTimes(1)
+    if (kind === 'publication') expect(container.textContent).toContain('signed and published')
     expect(fetcher.mock.calls.map(call => call[0])).toEqual(['context', 'submission', 'context', 'submission', 'finalize'].map(name => prefix + name))
-    expect(fetcher).toHaveBeenNthCalledWith(4, prefix + 'submission', { capability, userOpHash })
-    expect(fetcher).toHaveBeenLastCalledWith(prefix + 'finalize', { capability, userOpHash, transactionHash })
+    expect(fetcher).toHaveBeenNthCalledWith(4, prefix + 'submission', { ...request, userOpHash })
+    expect(fetcher).toHaveBeenLastCalledWith(prefix + 'finalize', {
+      ...request, userOpHash, transactionHash, ...(kind === 'publication' && { submissionMethod: 'world_wallet' }),
+    })
     expect(widget.props).toBeNull()
+  })
+
+  it('recovers an unacknowledged operation on reopening and clears it after saving', async () => {
+    localStorage.setItem(key, userOpHash)
+    fetcher.mockResolvedValueOnce({ prepared }).mockResolvedValueOnce({ saved: true }).mockResolvedValueOnce({})
+    vi.mocked(waitForUserOperation).mockResolvedValue(transactionHash)
+    await start()
+    expect(sendSponsoredWorldTransaction).not.toHaveBeenCalled()
+    expect(fetcher).toHaveBeenNthCalledWith(2, prefix + 'submission', { ...request, userOpHash })
+    expect(waitForUserOperation).toHaveBeenCalledWith(userOpHash)
+    expect(localStorage.getItem(key)).toBeNull()
   })
 
   it('uses the saved wallet operation even after polling times out', async () => {

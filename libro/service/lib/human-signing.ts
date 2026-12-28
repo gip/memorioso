@@ -37,15 +37,21 @@ async function authenticatedChallenge(capability: string) {
   return { challenge, identity: identity.rows[0] }
 }
 
+function preparedSigning(registrationId: string, row: Record<string, unknown>) {
+  return {
+    registrationId,
+    transaction: row.transaction as HumanRegistrationTransaction,
+    transactionHash: row.transaction_hash,
+    userOpHash: row.user_op_hash,
+    submissionMethod: row.submission_method,
+    publicationId: row.publication_id ? String(row.publication_id) : null,
+  }
+}
+
 export async function signingContext(request: Request, capability: string) {
   assertWritesEnabled()
   const { challenge, identity } = await authenticatedChallenge(capability)
-  if (challenge.registration_id) return { prepared: {
-    registrationId: challenge.registration_id, transaction: challenge.transaction,
-    transactionHash: challenge.transaction_hash, userOpHash: challenge.user_op_hash,
-    submissionMethod: challenge.submission_method,
-    publicationId: challenge.publication_id ? String(challenge.publication_id) : null,
-  } }
+  if (challenge.registration_id) return { prepared: preparedSigning(challenge.registration_id, challenge) }
   if (!isV2Publication(challenge.publication)) throw new ServiceError('PROTOCOL_RETIRED', 'Restart signing to prepare a Libro v2 publication; prepared v1 transactions can still resume', 409)
   if (isV2Publication(challenge.publication)) {
     const claim = await signingHandleClaim({ identityId: identity.id, handle: identity.handle, clientId: challenge.origin_client_id, sessionCommitment: identity.session_commitment })
@@ -88,10 +94,7 @@ function validatePublicationResult(result: IDKitResultSession, row: Record<strin
 export async function prepareSigning(capability: string, payload: unknown) {
   assertWritesEnabled()
   const { challenge, identity } = await authenticatedChallenge(capability)
-  if (challenge.registration_id) return {
-    registrationId: challenge.registration_id, transaction: challenge.transaction,
-    transactionHash: challenge.transaction_hash, publicationId: challenge.publication_id ? String(challenge.publication_id) : null,
-  }
+  if (challenge.registration_id) return preparedSigning(challenge.registration_id, challenge)
   const result = assertSessionResult(payload)
   const client = await pool.connect()
   try {
@@ -110,12 +113,7 @@ export async function prepareSigning(capability: string, payload: unknown) {
     const existing = await client.query('SELECT * FROM libro_human_registrations WHERE challenge_id = $1', [row.id])
     if (existing.rows[0]) {
       await client.query('COMMIT')
-      return {
-        registrationId: existing.rows[0].id,
-        transaction: existing.rows[0].transaction,
-        transactionHash: existing.rows[0].transaction_hash,
-        publicationId: existing.rows[0].publication_id ? String(existing.rows[0].publication_id) : null,
-      }
+      return preparedSigning(existing.rows[0].id, existing.rows[0])
     }
     if (!isV2Publication(row.publication)) throw new ServiceError('PROTOCOL_RETIRED', 'New v1 preparation is retired; restart signing', 409)
     const context = await client.query(

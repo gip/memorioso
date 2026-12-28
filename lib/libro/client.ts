@@ -15,21 +15,19 @@ type WorldAppWindow = Window & {
   }
 }
 
-function supportsSendTransaction(): boolean {
+function supportsSendTransactionV2(): boolean {
   const supportedCommands = (window as WorldAppWindow).WorldApp?.supported_commands
+  if (!Array.isArray(supportedCommands)) return false
 
-  if (!supportedCommands) {
-    return false
-  }
-
-  return supportedCommands.some((command) => command.name === 'send-transaction')
+  const versions = supportedCommands.find(command => command?.name === 'send-transaction')?.supported_versions
+  return Array.isArray(versions) && versions.includes(2)
 }
 
 export function isNativeLibroTransactionAvailable(): boolean {
-  return typeof window !== 'undefined' && MiniKit.isInstalled() && supportsSendTransaction()
+  return typeof window !== 'undefined' && MiniKit.isInstalled() && supportsSendTransactionV2()
 }
 
-export function installMiniKitForLibro(): void {
+function ensureMiniKitInstalled(): void {
   if (typeof window === 'undefined') {
     throw new Error('MiniKit is only available in the browser')
   }
@@ -40,9 +38,12 @@ export function installMiniKitForLibro(): void {
       throw new Error('Open Memorioso in World App for World wallet publication registration.')
     }
   }
+}
 
-  if (!supportsSendTransaction()) {
-    throw new Error('This World App version does not support World wallet transactions')
+export function installMiniKitForLibro(): void {
+  ensureMiniKitInstalled()
+  if (!supportsSendTransactionV2()) {
+    throw new Error('Update World App to use MiniKit v2 wallet transactions.')
   }
 }
 
@@ -78,7 +79,7 @@ export async function getLibroControllerAddress(): Promise<string> {
 export async function signLibroAgentDocument(
   typedData: AgentDocumentTypedData
 ): Promise<{ signature: string; address: string }> {
-  installMiniKitForLibro()
+  ensureMiniKitInstalled()
 
   const result = await MiniKit.signTypedData(typedData)
   if (result.executedWith === 'fallback') {

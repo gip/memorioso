@@ -56,6 +56,6 @@ export function WorldIdSessionWidget({ mobileOperation, ...props }: Props) {
     void start()
   }, [mobile, props, mobileOperation])
   if (mobile === null) return null
-  if (!mobile) return <>{error && <p role="alert">{error}</p>}<IDKitSessionWidget {...props} /></>
-  return props.open ? <p role={error ? 'alert' : 'status'}>{error || 'Opening World ID verification…'}</p> : null
+  if (!mobile) return <>{error && <p role="alert" className="text-sm text-destructive">{error}</p>}<IDKitSessionWidget {...props} /></>
+  return props.open ? <p role={error ? 'alert' : 'status'} className={`text-sm ${error ? 'text-destructive' : 'text-muted-foreground'}`}>{error || 'Opening World ID verification…'}</p> : null
 }

@@ -17,7 +17,7 @@ export const CopyValue = ({ value, label }: { value: string; label: string }) =>
         setCopied(true)
         setTimeout(() => setCopied(false), 1500)
       }}
-      className="inline-flex h-5 w-5 items-center justify-center rounded text-zinc-400 transition-colors hover:text-blurple"
+      className="inline-flex h-6 w-6 items-center justify-center rounded text-muted-foreground transition-colors hover:text-blurple"
     >
       {copied ? <Check className="h-3.5 w-3.5 text-blurple" /> : <Copy className="h-3.5 w-3.5" />}
     </button>

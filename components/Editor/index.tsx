@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useLayoutEffect, useCallback, useRef, type ReactNode } from 'react'
 import { useEditor, EditorContent, BubbleMenu } from '@tiptap/react'
 import NextLink from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -14,7 +14,6 @@ import Underline from '@tiptap/extension-underline'
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight'
 import { Button } from '@/components/ui/button'
 import { Input } from "@/components/ui/input"
-import { Textarea } from '@/components/ui/textarea'
 import { Bold, Italic, Strikethrough, Quote, LinkIcon, ImageIcon, List, ListOrdered, ChevronDown, Underline as UnderlineIcon } from 'lucide-react'
 import {
   DropdownMenu,
@@ -25,77 +24,37 @@ import {
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog"
 import './editor.css'
 import type { Author } from '@/lib/db/objects'
 import { PUBLICATION_SUBTITLE_MAX_LENGTH } from '@/lib/publication-limits'
+import { ARTICLE_PROSE_CLASS } from '@/components/Publication/prose-class'
 import { all, createLowlight } from 'lowlight'
 
 const lowlight = createLowlight(all)
 
-const editorStyles = `
-  .ProseMirror {
-    > h1 {
-      font-size: 2.5em;
-      font-weight: 700;
-      margin-top: 1.5em;
-      margin-bottom: 0.5em;
-      line-height: 1.2;
-    }
-
-    > h2 {
-      font-size: 2em;
-      font-weight: 600;
-      margin-top: 1.25em;
-      margin-bottom: 0.5em;
-      line-height: 1.3;
-    }
-
-    > p {
-      font-size: 1.125em;
-      line-height: 1.7;
-      margin-bottom: 1em;
-    }
-
-    ul, ol {
-      padding-left: 1.5em;
-      margin: 1em 0;
-    }
-
-    ul {
-      list-style-type: disc;
-    }
-
-    ul li {
-      margin: 0.5em 0;
-      line-height: 1.7;
-    }
-
-    ul li::marker {
-      color: #666;
-    }
-
-    ol {
-      list-style-type: decimal;
-    }
-
-    ol li {
-      margin: 0.5em 0;
-      line-height: 1.7;
-    }
-
-    ol li::marker {
-      color: #666;
-    }
-
-    li > p {
-      margin: 0;
-    }
-  }
-`
+const ToolbarButton = ({ label, active = false, onClick, children }: {
+  label: string
+  active?: boolean
+  onClick: () => void
+  children: ReactNode
+}) => (
+  <Button
+    type="button"
+    variant="ghost"
+    aria-label={label}
+    aria-pressed={active}
+    title={label}
+    onClick={onClick}
+    className={`h-9 w-8 shrink-0 p-0 sm:w-9 ${active ? 'bg-blurple/10 text-blurple hover:bg-blurple/10 hover:text-blurple' : ''}`}
+  >
+    {children}
+  </Button>
+)
 
 export default function Editor({ 
   authors, 
@@ -175,7 +134,7 @@ export default function Editor({
       Link.configure({
         openOnClick: false,
         HTMLAttributes: {
-          class: 'underline text-blue-600 hover:text-blue-800'
+          class: 'underline'
         },
       }),
       Image.configure({
@@ -183,7 +142,7 @@ export default function Editor({
         allowBase64: true,
       }),
       Placeholder.configure({
-        placeholder: editable ? 'Tell your story...' : '',
+        placeholder: editable ? 'Tell your story' : '',
       }),
       ...(codeBlocks ? [CodeBlockLowlight.configure({
         lowlight: lowlight,
@@ -275,168 +234,83 @@ export default function Editor({
   }
 
   return (
-    <div className={editable ? 'pb-16 pt-1 sm:py-4' : 'py-4'}>
+    <div>
       {editable && (
-        <div className="-mx-4 mb-5 overflow-x-auto border-y bg-muted/30 px-3 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:mb-6 sm:rounded-lg sm:border sm:px-2">
-          <div className="mx-auto w-max">
-            <div className="grid grid-cols-[auto_auto] items-center gap-x-1 gap-y-1 sm:flex sm:gap-1">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm" className="h-8 px-2 text-xs sm:h-9 sm:px-3 sm:text-sm">
-                    Style
-                    <ChevronDown className="h-3 w-3 ml-1" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent>
-                  <DropdownMenuItem onClick={() => handleStyleChange('normal')}>
-                    Normal
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => handleStyleChange('heading-1')}>
-                    Heading 1
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => handleStyleChange('heading-2')}>
-                    Heading 2
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-
-              <div className="flex items-center gap-0.5 border-l border-r px-1.5 sm:gap-1 sm:px-2">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => toggleFormat('bold')}
-                  className={`h-8 w-8 p-0 sm:h-9 sm:w-9 ${editor?.isActive('bold') ? 'bg-muted' : ''}`}
-                >
-                  <Bold className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => toggleFormat('italic')}
-                  className={`h-8 w-8 p-0 sm:h-9 sm:w-9 ${editor?.isActive('italic') ? 'bg-muted' : ''}`}
-                >
-                  <Italic className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => toggleFormat('underline')}
-                  className={`h-8 w-8 p-0 sm:h-9 sm:w-9 ${editor?.isActive('underline') ? 'bg-muted' : ''}`}
-                >
-                  <UnderlineIcon className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => toggleFormat('strike')}
-                  className={`h-8 w-8 p-0 sm:h-9 sm:w-9 ${editor?.isActive('strike') ? 'bg-muted' : ''}`}
-                >
-                  <Strikethrough className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => toggleFormat('quote')}
-                  className={`h-8 w-8 p-0 sm:h-9 sm:w-9 ${editor?.isActive('blockquote') ? 'bg-muted' : ''}`}
-                >
-                  <Quote className="h-4 w-4" />
-                </Button>
-              </div>
-
-              <div className="flex items-center gap-0.5 border-r px-1.5 sm:gap-1 sm:px-2">
-                <Dialog open={isLinkDialogOpen} onOpenChange={setIsLinkDialogOpen}>
-                  <DialogTrigger asChild>
-                    <Button 
-                      variant="ghost" 
-                      size="sm" 
-                      className={`h-8 w-8 p-0 sm:h-9 sm:w-9 ${editor?.isActive('link') ? 'bg-muted' : ''}`}
-                    >
-                      <LinkIcon className="h-4 w-4" />
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent className="sm:max-w-[425px]">
-                    <DialogHeader>
-                      <DialogTitle>Add Link</DialogTitle>
-                    </DialogHeader>
-                    <div className="grid gap-4 py-4">
-                      <div className="grid gap-2">
-                        <Input
-                          placeholder="Enter URL..."
-                          value={linkUrl}
-                          onChange={(e) => setLinkUrl(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault()
-                              addLink()
-                            }
-                          }}
-                        />
-                      </div>
-                      <div className="flex justify-end gap-2">
-                        {editor?.isActive('link') && (
-                          <Button
-                            variant="destructive"
-                            size="sm"
-                            onClick={() => {
-                              removeLink()
-                              setIsLinkDialogOpen(false)
-                            }}
-                          >
-                            Remove Link
-                          </Button>
-                        )}
-                        <Button
-                          size="sm"
-                          onClick={addLink}
-                          disabled={!linkUrl}
-                        >
-                          Add Link
-                        </Button>
-                      </div>
-                    </div>
-                  </DialogContent>
-                </Dialog>
-                <input
-                  type="file"
-                  ref={fileInputRef}
-                  onChange={handleImageUpload}
-                  accept="image/*"
-                  className="hidden"
-                />
-                <Button 
-                  variant="ghost" 
-                  size="sm" 
-                  className="h-8 w-8 p-0 sm:h-9 sm:w-9"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <ImageIcon className="h-4 w-4" />
-                </Button>
-              </div>
-
-              <div className="flex items-center gap-0.5 sm:gap-1">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => toggleFormat('bullet-list')}
-                  className={`h-8 w-8 p-0 sm:h-9 sm:w-9 ${editor?.isActive('bulletList') ? 'bg-muted' : ''}`}
-                >
-                  <List className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => toggleFormat('ordered-list')}
-                  className={`h-8 w-8 p-0 sm:h-9 sm:w-9 ${editor?.isActive('orderedList') ? 'bg-muted' : ''}`}
-                >
-                  <ListOrdered className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          </div>
+        <div
+          role="toolbar"
+          aria-label="Formatting"
+          className="-mx-4 mb-8 flex items-center overflow-x-auto border-b px-3 pb-2 sm:mx-0 sm:gap-1 sm:px-0"
+        >
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" className="h-9 shrink-0 gap-0.5 px-1.5 sm:px-3" aria-label="Text style">
+                Aa
+                <ChevronDown className="!size-3" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start">
+              <DropdownMenuItem onClick={() => handleStyleChange('normal')}>Normal</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handleStyleChange('heading-1')}>Heading 1</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handleStyleChange('heading-2')}>Heading 2</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <ToolbarButton label="Bold" active={editor?.isActive('bold')} onClick={() => toggleFormat('bold')}><Bold /></ToolbarButton>
+          <ToolbarButton label="Italic" active={editor?.isActive('italic')} onClick={() => toggleFormat('italic')}><Italic /></ToolbarButton>
+          <ToolbarButton label="Underline" active={editor?.isActive('underline')} onClick={() => toggleFormat('underline')}><UnderlineIcon /></ToolbarButton>
+          <ToolbarButton label="Strikethrough" active={editor?.isActive('strike')} onClick={() => toggleFormat('strike')}><Strikethrough /></ToolbarButton>
+          <ToolbarButton label="Quote" active={editor?.isActive('blockquote')} onClick={() => toggleFormat('quote')}><Quote /></ToolbarButton>
+          <ToolbarButton label="Bulleted list" active={editor?.isActive('bulletList')} onClick={() => toggleFormat('bullet-list')}><List /></ToolbarButton>
+          <ToolbarButton label="Numbered list" active={editor?.isActive('orderedList')} onClick={() => toggleFormat('ordered-list')}><ListOrdered /></ToolbarButton>
+          <ToolbarButton label="Link" active={editor?.isActive('link')} onClick={() => setIsLinkDialogOpen(true)}><LinkIcon /></ToolbarButton>
+          <ToolbarButton label="Image" onClick={() => fileInputRef.current?.click()}><ImageIcon /></ToolbarButton>
+          <input
+            type="file"
+            ref={fileInputRef}
+            onChange={handleImageUpload}
+            accept="image/*"
+            aria-label="Upload an image"
+            className="hidden"
+          />
         </div>
       )}
 
-      <div className={editable ? 'space-y-5 px-1 sm:space-y-4 sm:px-0' : 'space-y-4'}>
+      <Dialog open={isLinkDialogOpen} onOpenChange={setIsLinkDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Add a link</DialogTitle>
+            <DialogDescription>It applies to the text you selected.</DialogDescription>
+          </DialogHeader>
+          <Input
+            type="url"
+            placeholder="https://"
+            aria-label="Link address"
+            value={linkUrl}
+            onChange={(e) => setLinkUrl(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                addLink()
+              }
+            }}
+          />
+          <DialogFooter>
+            {editor?.isActive('link') && (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  removeLink()
+                  setIsLinkDialogOpen(false)
+                }}
+              >
+                Remove link
+              </Button>
+            )}
+            <Button onClick={addLink} disabled={!linkUrl}>Add link</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <div>
         <textarea
           value={title}
           onChange={(e) => {
@@ -445,14 +319,11 @@ export default function Editor({
             setTitle(newValue);
           }}
           placeholder="Title"
+          aria-label="Title"
           autoFocus={editable && !initialTitle}
-          className="editor-input w-full resize-none overflow-hidden border-none bg-transparent px-0 text-[2rem] leading-[1.1] whitespace-pre-wrap break-words focus:outline-none focus:ring-0 sm:text-4xl"
+          className="editor-input spectral block w-full resize-none overflow-hidden whitespace-pre-wrap break-words px-0 text-display font-semibold placeholder:text-muted-foreground/60"
           readOnly={!editable}
           rows={1}
-          style={{
-            minHeight: '1.5em',
-            height: 'auto'
-          }}
           ref={(textarea) => {
             if (textarea) {
               textarea.style.height = '0';
@@ -467,7 +338,7 @@ export default function Editor({
         />
         
         {editable || subtitle ? (
-          <Textarea
+          <textarea
             ref={subtitleRef}
             rows={1}
             aria-label="Subtitle"
@@ -477,17 +348,16 @@ export default function Editor({
               setLocalSubtitle(newValue);
               setSubtitle(newValue);
             }}
-            placeholder="Add a subtitle..."
+            placeholder="Add a subtitle"
             maxLength={PUBLICATION_SUBTITLE_MAX_LENGTH}
-            className="editor-input min-h-9 w-full resize-none overflow-hidden border-0 px-0 py-1 text-base leading-7 text-muted-foreground sm:text-xl md:text-xl
-                       placeholder:text-muted-foreground/30 whitespace-pre-wrap break-words"
+            className="editor-input spectral mt-3 block w-full resize-none overflow-hidden whitespace-pre-wrap break-words px-0 text-reading leading-snug text-muted-foreground placeholder:text-muted-foreground/60"
             readOnly={!editable}
           />
         ) : null}
 
         {/* While editing, the author is chosen in the publish sheet; show the byline read-only. */}
         {!editable && (
-          <div className="flex flex-wrap items-center gap-2 mb-4 sm:mb-8 mt-2 ml-1 italic text-sm">
+          <div className="flex flex-wrap items-center gap-2 mt-6 text-sm text-muted-foreground">
             {author.map((author, index) => (
               <div key={index} className="flex flex-col items-start gap-1">
                 <div className="">
@@ -503,7 +373,7 @@ export default function Editor({
                   <span>.</span>
                 </div>
                 {publicationDate && (
-                  <span className="text-gray-500">
+                  <span>
                     Signed and published on <strong><PublicationTimestamp date={publicationDate} style="short" /></strong>. Proof of human authorship can be <NextLink href={`${pathname}/proof`} className="text-blurple hover:underline">verified</NextLink> independently.
                   </span>
                 )}
@@ -512,46 +382,17 @@ export default function Editor({
           </div>
         )}
 
-        <div className="editable min-h-[18rem] text-lg sm:text-xl">
-          <style>{editorStyles}</style>
+        <div className={`mt-8 min-h-[18rem] ${ARTICLE_PROSE_CLASS}`}>
           {editable && editor && (
             <BubbleMenu
               editor={editor}
               tippyOptions={{ duration: 100 }}
               className="flex items-center gap-1 rounded-lg border bg-background p-1 shadow-md"
             >
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => toggleFormat('bold')}
-                className={`h-9 w-9 p-0 ${editor.isActive('bold') ? 'bg-muted' : ''}`}
-              >
-                <Bold className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => toggleFormat('italic')}
-                className={`h-9 w-9 p-0 ${editor.isActive('italic') ? 'bg-muted' : ''}`}
-              >
-                <Italic className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => toggleFormat('underline')}
-                className={`h-9 w-9 p-0 ${editor.isActive('underline') ? 'bg-muted' : ''}`}
-              >
-                <UnderlineIcon className="h-4 w-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setIsLinkDialogOpen(true)}
-                className={`h-9 w-9 p-0 ${editor.isActive('link') ? 'bg-muted' : ''}`}
-              >
-                <LinkIcon className="h-4 w-4" />
-              </Button>
+              <ToolbarButton label="Bold" active={editor.isActive('bold')} onClick={() => toggleFormat('bold')}><Bold /></ToolbarButton>
+              <ToolbarButton label="Italic" active={editor.isActive('italic')} onClick={() => toggleFormat('italic')}><Italic /></ToolbarButton>
+              <ToolbarButton label="Underline" active={editor.isActive('underline')} onClick={() => toggleFormat('underline')}><UnderlineIcon /></ToolbarButton>
+              <ToolbarButton label="Link" active={editor.isActive('link')} onClick={() => setIsLinkDialogOpen(true)}><LinkIcon /></ToolbarButton>
             </BubbleMenu>
           )}
           <EditorContent editor={editor} />

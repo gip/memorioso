@@ -11,6 +11,7 @@
 
 import { useState, type ReactNode } from 'react'
 import { KeyRound, Loader2, ShieldOff } from 'lucide-react'
+import { ChoiceCard } from '@/components/ChoiceCard'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -193,37 +194,6 @@ export const DraftEncryptionSetup = () => {
     </Dialog>
   )
 }
-
-type ChoiceCardProps = {
-  icon: ReactNode
-  title: string
-  note?: string
-  busy?: boolean
-  disabled?: boolean
-  onClick: () => void
-  children: ReactNode
-}
-
-/** One answer, whole: what it does and what it costs, on the thing you press. */
-const ChoiceCard = ({ icon, title, note, busy, disabled, onClick, children }: ChoiceCardProps) => (
-  <button
-    type="button"
-    onClick={onClick}
-    disabled={disabled}
-    className="group flex w-full items-start gap-3 rounded-xl border bg-card p-3.5 text-left transition hover:border-blurple/30 hover:shadow-sm disabled:pointer-events-none disabled:opacity-60"
-  >
-    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blurple/10 text-blurple">
-      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : icon}
-    </span>
-    <span className="min-w-0 flex-1">
-      <span className="flex items-center gap-2">
-        <span className="text-sm font-semibold">{title}</span>
-        {note && <span className="text-[11px] uppercase tracking-wide text-muted-foreground">{note}</span>}
-      </span>
-      <span className="mt-1 block text-sm text-muted-foreground">{children}</span>
-    </span>
-  </button>
-)
 
 /**
  * Offered right after a recovery-code unlock. The code got the author back in,

@@ -244,7 +244,7 @@ export function AgentRegistrationPanel({ authorId }: { authorId: string }) {
     : null
 
   return (
-    <div className="space-y-3 border-t pt-6">
+    <section className="space-y-3">
       {context && constraints && (
         <IDKitSessionWidget
           open={isWorldIdOpen}
@@ -263,26 +263,31 @@ export function AgentRegistrationPanel({ authorId }: { authorId: string }) {
           }}
         />
       )}
-      <div className="text-sm font-medium">Agent addresses</div>
+      <div>
+        <h2 className="text-base font-medium">Agents</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Let an agent publish under your handle for 30 days. Its work is labeled as coming from a human-authorized agent.
+        </p>
+      </div>
       <div className="flex flex-col gap-2 sm:flex-row">
         <Input
           value={agentAddress}
           onChange={(event) => setAgentAddress(event.target.value)}
-          placeholder="0x agent address"
+          placeholder="0x…"
+          aria-label="Agent address"
           className="font-mono text-sm"
         />
         <Button onClick={registerAgent} disabled={isBusy || !agentAddress}>
-          Register Agent
+          Authorize agent
         </Button>
       </div>
-      {message && <div className="text-xs text-muted-foreground">{message}</div>}
-      <div className="space-y-2">
+      {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
+      <div>
         {claim && <ClaimClient local autoStart capability={claim.capability} signal={claim.signal} onComplete={() => { setClaim(null); void registerAgent() }} />}
         {registrations.map((registration) => (
-          <div key={registration.id} className="flex flex-col gap-2 border p-3 text-xs sm:flex-row sm:items-center sm:justify-between">
+          <div key={registration.id} className="flex flex-col gap-2 border-b py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <div className="truncate font-mono">{registration.agent_address}
-            </div>
+              <div className="truncate font-mono">{registration.agent_address}</div>
             {registration.requiresV2Authorization && !registration.revoked_at && <p className="text-sm text-muted-foreground">Libro v1 authorization · Authorize this key again in Libro v2 to publish.</p>}
               <div className="text-muted-foreground">
                 Expires {new Date(registration.expires_at).toLocaleDateString()}
@@ -302,6 +307,6 @@ export function AgentRegistrationPanel({ authorId }: { authorId: string }) {
           </div>
         ))}
       </div>
-    </div>
+    </section>
   )
 }

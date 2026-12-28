@@ -60,11 +60,11 @@ export function AgentSigningClient({ capability, signal }: { capability: string;
     setStatus('Agent authorized. Return to your MCP client.')
   }
 
-  return <div>
+  return <div className="space-y-3">
     {claim && <ClaimClient autoStart capability={claim.capability} signal={claim.signal} onComplete={() => { setClaim(null); void begin() }} />}
     <Button type="button" onClick={begin}>Authorize agent with World ID</Button>
-    {status && <p>{status}</p>}
-    {error && <p role="alert">{error}</p>}
+    {status && <p className="text-sm text-muted-foreground" role="status">{status}</p>}
+    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {context && <WorldIdSessionWidget
       mobileOperation={{ kind: 'agent-signing', capability }}
       open={open}
@@ -72,7 +72,7 @@ export function AgentSigningClient({ capability, signal }: { capability: string;
       app_id={context.appId}
       rp_context={context.rpContext}
       require_user_presence={true}
-          existing_session_id={context.existingSessionId}
+      existing_session_id={context.existingSessionId}
       environment={context.environment}
       constraints={constraints}
       polling={{ interval: 1000, timeout: 120_000 }}

@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { Textarea } from '@/components/ui/textarea'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { SHORT_PROSE_CLASS } from '@/components/Publication/prose-class'
 import {
   MEMORIOSO_SHORT_MAX_LENGTH,
 } from '@/lib/publication-kind'
@@ -35,11 +35,21 @@ export function ShortEditor({
     setText(textFromHtml(initialHtml))
   }, [initialHtml])
 
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+  useLayoutEffect(() => {
+    const textarea = textareaRef.current
+    if (!textarea) return
+    textarea.style.height = '0px'
+    textarea.style.height = `${textarea.scrollHeight}px`
+  }, [text])
+
   const length = Array.from(normalizeInlineSigningText(text)).length
 
   return (
-    <div className="space-y-2 py-6">
-      <Textarea
+    <div className="space-y-2 pt-4">
+      <textarea
+        ref={textareaRef}
+        aria-label="Short text"
         value={text}
         onChange={(event) => {
           const next = event.target.value
@@ -50,7 +60,7 @@ export function ShortEditor({
         placeholder="What do you want to say?"
         autoFocus
         readOnly={disabled}
-        className="min-h-48 resize-y border-0 px-0 text-xl leading-relaxed shadow-none focus-visible:ring-0"
+        className={`block min-h-48 w-full resize-none overflow-hidden bg-transparent outline-none placeholder:text-muted-foreground/60 ${SHORT_PROSE_CLASS}`}
       />
       <div className="text-right text-xs text-muted-foreground">
         {length}/{MEMORIOSO_SHORT_MAX_LENGTH}

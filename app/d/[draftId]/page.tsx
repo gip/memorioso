@@ -1,6 +1,9 @@
 import { Draft } from '@/components/Draft'
+import { PageSkeleton } from '@/components/PageSkeleton'
 import { isPublicationKind } from '@/lib/publication-kind'
 import { Suspense } from 'react'
+
+export const metadata = { title: 'Write · Memorioso' }
 
 const DraftContent = async ({ params, searchParams }: {
   params: Promise<{ draftId: string }>
@@ -20,7 +23,7 @@ const Page = ({ params, searchParams }: {
   params: Promise<{ draftId: string }>
   searchParams: Promise<{ type?: string; revise?: string; sign?: string }>
 }) => (
-  <Suspense fallback={<div>Loading...</div>}>
+  <Suspense fallback={<PageSkeleton />}>
     <DraftContent params={params} searchParams={searchParams} />
   </Suspense>
 )

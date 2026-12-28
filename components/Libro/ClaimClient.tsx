@@ -55,9 +55,9 @@ export function ClaimClient({ capability, signal, onComplete, autoStart = false,
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not start handle claim') }
   }, [capability, claimRequest, complete])
   useEffect(() => { if (autoStart && !started.current) { started.current = true; void begin() } }, [autoStart, begin])
-  return <div>
+  return <div className="space-y-3">
     <Button type="button" onClick={begin}>Claim handle with World ID</Button>
-    {message && <p>{message}</p>}
+    {message && <p className="text-sm text-muted-foreground" role="status">{message}</p>}
     {context && <WorldIdSessionWidget mobileOperation={{ kind: 'handle-signing', capability, local }} open={open} onOpenChange={setOpen}
       app_id={context.appId} rp_context={context.rpContext} require_user_presence={true}
           existing_session_id={context.existingSessionId}

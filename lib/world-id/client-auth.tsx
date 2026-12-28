@@ -315,7 +315,7 @@ export function WorldIdAuthProvider({ children }: { children: ReactNode }) {
       method: 'POST',
     })
     if (!response.ok) {
-      throw new Error('Failed to log out')
+      throw new Error('Could not sign out')
     }
     setUser(null)
     setStatus('unauthenticated')

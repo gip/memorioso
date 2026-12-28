@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ExternalLink, Loader2 } from 'lucide-react'
+import { AgentRegistrationPanel } from '@/components/Author/AgentRegistrationPanel'
+import { Notice } from '@/components/Notice'
+import { PageHeader } from '@/components/PageHeader'
+import { RowsSkeleton } from '@/components/PageSkeleton'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -18,6 +21,7 @@ export const Profile = ({ subject }: { subject: string }) => {
   const [name, setName] = useState('')
   const [bio, setBio] = useState('')
   const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState(false)
   const { signOut, signInWithWorldId } = useWorldIdAuth()
 
   const loadAuthor = useCallback(async () => {
@@ -46,11 +50,12 @@ export const Profile = ({ subject }: { subject: string }) => {
       const raw = await fetch(`/api/author/${author.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, bio }),
+        body: JSON.stringify({ name: name.trim(), bio: bio.trim() }),
       })
       const response = await raw.json()
       if (!raw.ok || !response.success) throw new Error(response.message || 'Failed to save author')
       setAuthor((current) => current ? { ...current, ...response.author } : current)
+      setSaved(true)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Failed to save author')
     } finally {
@@ -59,60 +64,92 @@ export const Profile = ({ subject }: { subject: string }) => {
   }
 
   const createAnotherHandle = async () => {
-    await signOut()
-    await signInWithWorldId()
+    try {
+      await signOut()
+      await signInWithWorldId()
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not start a new account')
+    }
   }
 
   return (
-    <div className="space-y-6 py-6 sm:py-10">
-      <div>
-        <h1 className="text-2xl font-semibold">Profile</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          This login controls exactly one permanent handle. Your display name and bio remain editable.
-        </p>
-      </div>
+    <>
+      <PageHeader
+        title="Profile"
+        description={author ? `@${author.handle}` : undefined}
+        action={author && (
+          <Button variant="outline" size="sm" asChild><Link href={`/@${author.handle}`}>View page</Link></Button>
+        )}
+      />
 
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {error && <Notice tone="error" className="mb-6">{error}</Notice>}
       {loading ? (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading author…
-        </div>
+        <RowsSkeleton rows={2} />
       ) : author ? (
-        <div className="space-y-4 rounded-lg border p-4">
-          <div className="flex items-center justify-between gap-3">
-            <p className="font-medium text-blurple">@{author.handle}</p>
-            <Button variant="ghost" size="sm" asChild>
-              <Link href={`/@${author.handle}`}>View <ExternalLink className="h-3.5 w-3.5" /></Link>
+        <form
+          className="max-w-md space-y-5"
+          onSubmit={(event) => {
+            event.preventDefault()
+            void saveAuthor()
+          }}
+        >
+          <label className="block space-y-1.5">
+            <span className="text-sm font-medium">Name</span>
+            <Input
+              value={name}
+              minLength={3}
+              maxLength={100}
+              required
+              onChange={(event) => { setName(event.target.value); setSaved(false) }}
+            />
+          </label>
+          <label className="block space-y-1.5">
+            <span className="text-sm font-medium">Bio</span>
+            <Textarea
+              value={bio}
+              rows={4}
+              maxLength={2000}
+              placeholder="Optional"
+              onChange={(event) => { setBio(event.target.value); setSaved(false) }}
+            />
+          </label>
+          <div className="flex items-center gap-3">
+            <Button type="submit" disabled={saving || name.trim().length < 3}>
+              {saving ? 'Saving…' : 'Save'}
             </Button>
+            <span role="status" className="text-sm text-muted-foreground">{saved ? 'Saved' : ''}</span>
           </div>
-          <Input value={name} onChange={(event) => setName(event.target.value.slice(0, 100))} aria-label="Display name" />
-          <Textarea value={bio} onChange={(event) => setBio(event.target.value.slice(0, 2000))} placeholder="Bio (optional)" aria-label="Bio" />
-          <Button onClick={saveAuthor} disabled={saving || name.trim().length < 3}>
-            {saving ? 'Saving…' : 'Save profile'}
-          </Button>
-        </div>
-      ) : (
-        <p className="text-sm text-destructive">This login has no author profile.</p>
+        </form>
+      ) : !error && (
+        <Notice tone="error">This account has no author profile.</Notice>
       )}
 
-      <div className="rounded-lg border p-4">
-        <h2 className="font-medium">Use another handle</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          This signs out and creates a fresh, unlinkable World ID session. It does not add a second handle to this login.
-        </p>
-        <Button className="mt-3" variant="outline" onClick={createAnotherHandle}>Create another handle</Button>
-      </div>
+      <details className="mt-12 border-t pt-5">
+        <summary className="cursor-pointer text-lg font-semibold">Advanced</summary>
+        <div className="mt-6 space-y-8">
+          {author && <AgentRegistrationPanel authorId={author.id} />}
 
-      <div className="rounded-lg border p-4">
-        <h2 className="font-medium">World ID</h2>
-        <p className="mt-2 break-all rounded-lg bg-gray-100 px-3 py-2 text-center text-xs">
-          {subject}
-        </p>
-        <p className="mt-2 text-sm text-muted-foreground">
-          This unique ID is the only information we store about you. It is application-specific and
-          cannot be traced.
-        </p>
-      </div>
-    </div>
+          <section>
+            <h2 className="text-base font-medium">Use another handle</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Your handle is permanent. You can sign out and create a separate account with a new one.
+              Nothing links the two.
+            </p>
+            <Button className="mt-3" variant="outline" size="sm" onClick={createAnotherHandle}>
+              Create another handle
+            </Button>
+          </section>
+
+          <section>
+            <h2 className="text-base font-medium">World ID</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              This identifier exists only for your Memorioso account. It does not contain your name or
+              any other personal details.
+            </p>
+            <p className="mt-2 break-all font-mono text-xs text-muted-foreground">{subject}</p>
+          </section>
+        </div>
+      </details>
+    </>
   )
 }

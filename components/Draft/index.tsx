@@ -6,12 +6,8 @@ import { WorldIdSessionWidget } from '@/components/WorldIdSessionWidget'
 import { useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
-import { ChoiceCard } from '@/components/ChoiceCard'
-import { Notice } from '@/components/Notice'
-import { PageHeader } from '@/components/PageHeader'
-import { PublicationTimestamp } from '@/components/PublicationTimestamp'
-import { PageSkeleton } from '@/components/PageSkeleton'
 import { DeleteDraftDialog } from '@/components/DeleteDraftDialog'
+import { Input } from '@/components/ui/input'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,16 +22,24 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog'
-import { FileText, MessageSquareText, MoreVertical, Trash2, Check, Loader2 } from 'lucide-react'
+import { ArrowRight, FileText, MessageSquareText, MoreVertical, Trash2, Check, Loader2 } from 'lucide-react'
+import { FeedItem } from '@/components/FeedItem'
 import {
   CredentialRequest,
   type IDKitResultSession,
   type RpContext,
 } from '@worldcoin/idkit'
 import { useUserOperationReceipt } from '@worldcoin/minikit-react'
+import { useMiniKit } from '@worldcoin/minikit-js/minikit-provider'
 import { type Author } from '@/types'
 import Editor from '@/components/Editor'
 import { ShortEditor } from '@/components/ShortEditor'
+import { AlertCircle } from "lucide-react"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/components/ui/alert"
 import { type PublicationAccess, type PublicationContent } from '@/types'
 import { useWorldIdAuth } from '@/lib/world-id/client-auth'
 import { clearLocalDraft, readLocalDraft, writeLocalDraft, type LocalDraft, type LocalDraftScope } from '@/lib/local-draft'
@@ -55,12 +59,13 @@ import {
 } from '@/lib/libro/finalize-client'
 import { SigningClient } from '@/components/Libro/SigningClient'
 import type { LibroRegistrationTransaction } from '@/lib/libro/proof'
-import { createLibroPublicClient, extractReadableText, hasMeaningfulPublicationBody } from '@libro/core'
+import { createLibroPublicClient, hasMeaningfulPublicationBody } from '@libro/core'
 import {
   type PublicationKind,
   publicationPath,
   validatePublicationForKind,
 } from '@/lib/publication-kind'
+import { announceDraftShortcutUpdate } from '@/lib/draft-events'
 import { reconcileOwnedAuthorId } from '@/lib/authors'
 
 type DraftData = {
@@ -114,6 +119,18 @@ type PendingFinalize = {
   payload: FinalizePublishPayload
 }
 
+const AlertDestructive = ({ message }: { message: string }) => {
+  return (
+    <Alert variant="destructive">
+      <AlertCircle className="h-4 w-4" />
+      <AlertTitle>Attention</AlertTitle>
+      <AlertDescription>
+        {message}
+      </AlertDescription>
+    </Alert>
+  )
+}
+
 const PUBLISH_STEPS = [
   'Verify you are human',
   'Prepare registration',
@@ -123,8 +140,10 @@ const PUBLISH_STEPS = [
 ]
 
 const PublishProgress = ({ step, status }: { step: number; status: string | null }) => (
-  <Notice title="Publishing">
-      <ol className="mt-2 space-y-1.5" aria-live="polite">
+  <Alert>
+    <AlertTitle>Publishing</AlertTitle>
+    <AlertDescription>
+      <ol className="mt-2 space-y-1.5">
         {PUBLISH_STEPS.map((label, index) => {
           const done = index < step
           const active = index === step
@@ -139,7 +158,7 @@ const PublishProgress = ({ step, status }: { step: number; status: string | null
                     : 'bg-muted text-muted-foreground'
                 }`}
               >
-                {done ? <Check className="h-3 w-3" /> : index + 1}
+                {done ? '✓' : index + 1}
               </span>
               <span className={active ? 'font-medium' : done ? '' : 'text-muted-foreground'}>
                 {active && status ? status : label}
@@ -148,7 +167,8 @@ const PublishProgress = ({ step, status }: { step: number; status: string | null
           )
         })}
       </ol>
-  </Notice>
+    </AlertDescription>
+  </Alert>
 )
 
 type DraftProps = { draftId: string | null; initialType: PublicationKind | null; revisionSourceId?: string; initialReview?: boolean }
@@ -232,6 +252,8 @@ const DraftEditor = ({ draftId, initialType, revisionSourceId, initialReview = f
   const isDraftKeyLocked = isAuthenticated && (
     draftKeyStatus === 'locked' || draftKeyStatus === 'unset' || draftKeyStatus === 'unavailable'
   )
+  const { isInstalled: isMiniKitInstalled } = useMiniKit()
+  const canUseWorldWallet = isMiniKitInstalled === true && isNativeLibroTransactionAvailable()
   const publicClient = useMemo(
     () => createLibroPublicClient(process.env.NEXT_PUBLIC_LIBRO_RPC_URL),
     []
@@ -243,6 +265,16 @@ const DraftEditor = ({ draftId, initialType, revisionSourceId, initialReview = f
   useEffect(() => {
     setCurrentDraftId(draftId)
   }, [draftId])
+
+  useEffect(() => {
+    if (status !== 'authenticated' || loading || !currentDraftId || !draft) return
+    announceDraftShortcutUpdate({
+      id: currentDraftId,
+      title: draft.title,
+      content: draft.content,
+      publicationType: draft.publicationType,
+    })
+  }, [currentDraftId, draft, loading, status])
 
   // Restore anonymous work into a fresh editor. Only for /d/new: an existing
   // draft id always wins over whatever is on this device.
@@ -914,31 +946,33 @@ const DraftEditor = ({ draftId, initialType, revisionSourceId, initialReview = f
     }
   }, [initialReview, loading, draft?.authorId, areAuthorsLoaded])
   if (status === 'loading' || loading || !isLocalRestored) {
-    return <PageSkeleton />
+    return <FeedItem item={null} />
   }
 
   if (revisionSourceId && !draftId && !draft?.previousPublicationId) {
-    return <Notice tone="error">{error || 'Could not start an update'}</Notice>
+    return <AlertDestructive message={error || 'Could not start an update'} />
   }
 
   // A draft that exists but will not open: show the way back in rather than an
   // empty editor that autosave would then write over.
   if (isDraftLocked) {
     return (
-      <DraftLockNotice title="This draft is locked" />
+      <div className="py-8">
+        <DraftLockNotice title="This draft is locked" />
+      </div>
     )
   }
 
   if (!revisionSourceId && !draftId && !hasChosenType && !readLocalDraft()) {
     return (
-      <>
-        <PageHeader title="What are you writing?" />
-        <div className="grid gap-3 sm:grid-cols-2">
+      <div className="mx-auto max-w-xl py-8 text-center sm:py-16">
+        <h1 className="spectral text-2xl font-semibold sm:text-3xl">What are you publishing?</h1>
+        <p className="mt-2 text-sm text-muted-foreground sm:mt-3 sm:text-base">Choose a format before you begin.</p>
+        <div className="mt-5 grid gap-2.5 sm:mt-8 sm:grid-cols-2 sm:gap-3">
           {(['short', 'article'] as const).map((kind) => (
-            <ChoiceCard
+            <button
               key={kind}
-              title={kind === 'short' ? 'Short' : 'Article'}
-              icon={kind === 'short' ? <MessageSquareText className="h-4 w-4" /> : <FileText className="h-4 w-4" />}
+              type="button"
               onClick={() => {
                 // Keep any author already attached; dropping it here would leave
                 // the publish confirmation disabled until a reload.
@@ -952,12 +986,22 @@ const DraftEditor = ({ draftId, initialType, revisionSourceId, initialReview = f
                 setHasChosenType(true)
                 router.replace(`/d/new?type=${kind}`)
               }}
+              className="group flex items-center gap-3 rounded-xl border bg-card p-3.5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-blurple/30 hover:shadow-md sm:block sm:p-6"
             >
-              {kind === 'short' ? 'Plain text, up to 500 characters' : 'Title, formatting and images'}
-            </ChoiceCard>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blurple/10 text-blurple sm:mb-4 sm:h-10 sm:w-10">
+                {kind === 'short' ? <MessageSquareText className="h-4 w-4" /> : <FileText className="h-4 w-4" />}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-base font-semibold capitalize sm:text-lg">{kind}</span>
+                <span className="mt-0.5 block text-xs text-muted-foreground sm:mt-2 sm:text-sm">
+                  {kind === 'short' ? 'Plain text · 500 characters' : 'Title, formatting and images'}
+                </span>
+              </span>
+              <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-blurple sm:hidden" />
+            </button>
           ))}
         </div>
-      </>
+      </div>
     )
   }
 
@@ -968,10 +1012,9 @@ const DraftEditor = ({ draftId, initialType, revisionSourceId, initialReview = f
   const selectedAuthor = authors.find((a) => a.id === draft?.authorId) || null
 
   return (
-    <div className="space-y-4">
-      <h1 className="sr-only">{draft?.publicationType === 'short' ? 'Write a short' : 'Write an article'}</h1>
+    <div className="space-y-3 pb-10 pt-2 sm:space-y-4 sm:py-4">
       {handleClaim && <ClaimClient local autoStart capability={handleClaim.capability} signal={handleClaim.signal} onComplete={() => { setHandleClaim(null); void handlePublish() }} />}
-      {draft?.previousPublicationId && <p className="text-sm text-muted-foreground">{revisionReview ? `You are updating version ${revisionReview.revisionNumber - 1}.` : 'You are writing a new version.'} The previous one stays available.</p>}
+      {draft?.previousPublicationId && <p className="text-sm text-muted-foreground">Updating version {revisionReview ? revisionReview.revisionNumber - 1 : ''}. The previous version remains available.</p>}
       {publishContext && worldIdConstraints && (
         <WorldIdSessionWidget
           mobileOperation={{ kind: 'draft', draftId: currentDraftId!, challengeId: publishContext.challengeId, publicationKind: draft?.publicationType || 'article' }}
@@ -1001,7 +1044,7 @@ const DraftEditor = ({ draftId, initialType, revisionSourceId, initialReview = f
           }}
         />
       )}
-      {error && <Notice tone="error">{error}</Notice>}
+      {error && <AlertDestructive message={error} />}
       {/* The one-time choice, asked where it starts to matter rather than at sign-in. */}
       <DraftEncryptionSetup />
       {(draftKeyStatus === 'locked' || draftKeyStatus === 'unavailable') && isAuthenticated && <DraftLockNotice />}
@@ -1011,17 +1054,17 @@ const DraftEditor = ({ draftId, initialType, revisionSourceId, initialReview = f
         </div>}
         <PublishProgress step={publishStep} status={publishStatus} />
       </>)}
-      {/* Parks below the mobile bar, and at the top of the window on desktop. */}
-      <div className="sticky top-14 z-20 -mx-4 !-mt-4 flex min-h-14 items-center justify-between gap-3 bg-background px-4 py-2 lg:top-0 lg:mx-0 lg:px-0">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-xs text-muted-foreground [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1.5" aria-live="polite">
-          {saveState === 'saving' && <span><Loader2 className="h-3.5 w-3.5 animate-spin" />Saving…</span>}
-          {saveState === 'saved' && <span><Check className="h-3.5 w-3.5" />Saved</span>}
-          {(saveState === 'saved-local' || saveState === 'locked') && <span><Check className="h-3.5 w-3.5" />Saved on this device</span>}
-          {saveState === 'error' && <span className="text-destructive">Save failed</span>}
-          {/* An untouched page has done nothing wrong yet. */}
+      {/* Parks below the mobile bar and aligns to the shared 700px column on desktop. */}
+      <div className="sticky top-14 z-20 -mx-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b bg-background/95 px-4 py-2.5 shadow-[0_1px_0_hsl(var(--border))] backdrop-blur lg:top-0 lg:mx-0 lg:flex lg:justify-between lg:px-0 lg:shadow-none">
+        <span className="flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground sm:text-xs">
+          {saveState === 'saving' && (<><Loader2 className="h-3.5 w-3.5 animate-spin" /> Saving…</>)}
+          {saveState === 'saved' && (<><Check className="h-3.5 w-3.5 text-blurple" /> Saved</>)}
+          {saveState === 'saved-local' && (<><Check className="h-3.5 w-3.5 text-blurple" /> Saved on this device</>)}
+          {saveState === 'locked' && (<><Check className="h-3.5 w-3.5 text-blurple" /> Saved on this device — drafts locked</>)}
+          {saveState === 'error' && (<span className="text-destructive">Save failed</span>)}
           {hasText && !canPublish && <span>{publicationValidationError}</span>}
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
+        </span>
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           {pendingFinalize ? (
             <Button
               onClick={() => completeFinalization(pendingFinalize).catch(() => undefined)}
@@ -1033,6 +1076,7 @@ const DraftEditor = ({ draftId, initialType, revisionSourceId, initialReview = f
             <Button
               onClick={() => setIsConfirmOpen(true)}
               disabled={!canPublish || isEditingDisabled || isPollingRegistration}
+              className="h-9 px-3 text-xs sm:h-10 sm:px-4 sm:text-sm"
             >
               {draft?.previousPublicationId ? 'Publish update' : 'Sign & publish'}
             </Button>
@@ -1050,7 +1094,7 @@ const DraftEditor = ({ draftId, initialType, revisionSourceId, initialReview = f
                   className="text-destructive focus:text-destructive"
                   onSelect={() => setIsDeleteConfirmOpen(true)}
                 >
-                  <Trash2 className="h-4 w-4" /> Delete draft
+                  <Trash2 className="h-4 w-4 mr-2" /> Delete draft
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -1095,65 +1139,91 @@ const DraftEditor = ({ draftId, initialType, revisionSourceId, initialReview = f
           <DialogHeader>
             <DialogTitle>{draft?.previousPublicationId ? 'Publish update' : 'Sign & publish'}</DialogTitle>
             <DialogDescription>
-              Publishing permanently registers your signature. It can’t be undone.
+              {draft?.publicationType === 'short'
+                ? 'A short is plain text up to 500 characters.'
+                : 'An article needs a title and a body.'}{' '}
+              Publishing permanently registers its human signature and can&apos;t be undone.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
-            <div className="rounded-lg border p-4 text-sm">
-              <p className="spectral line-clamp-3 text-lg font-semibold leading-snug">
-                {draft?.publicationType === 'short'
-                  ? extractReadableText(draft.content.html)
-                  : draft?.title || 'Untitled article'}
-              </p>
-              <p className="mt-1 text-muted-foreground">
-                {!isAuthenticated
-                  ? 'Saved on this device. Sign in to publish it; nothing you wrote is lost.'
-                  : selectedAuthor
-                  ? <>By {selectedAuthor.name} @{selectedAuthor.handle}</>
-                  : areAuthorsLoaded
-                  ? 'This account has no author profile yet, so it cannot publish.'
-                  : 'Loading your author profile…'}
-              </p>
-              {draft?.previousPublicationId && (
-                <p className="mt-1 text-muted-foreground">
-                  Replaces{' '}
-                  <a className="text-blurple hover:underline" href={`/${draft.publicationType}/${draft.previousPublicationId}`}>
-                    {revisionReview ? `version ${revisionReview.revisionNumber - 1}` : 'the previous version'}
-                  </a>
-                  {revisionReview && <>, first published <PublicationTimestamp date={revisionReview.initiallyPublishedAt} style="date" /></>}.
-                </p>
-              )}
+          <div className="py-4 space-y-3">
+            {draft?.previousPublicationId && <p className="text-sm text-muted-foreground">
+              Replaces <a className="text-blurple underline" href={`/${draft.publicationType}/${draft.previousPublicationId}`}>the previous version</a>.
+              {revisionReview && <> Initially published {new Date(revisionReview.initiallyPublishedAt).toLocaleString()}.</>}
+              {' '}Update publication date: {new Date().toLocaleString()}.
+            </p>}
+            <div className="space-y-1 text-sm">
+              <div className="font-medium text-base">
+                {draft?.publicationType === 'short' ? 'Short' : draft?.title || 'Untitled article'}
+              </div>
+              {draft?.subtitle && <div className="text-muted-foreground">{draft.subtitle}</div>}
             </div>
+            {!isAuthenticated ? (
+              <p className="text-sm text-muted-foreground">
+                Your draft is saved on this device. Sign in with World ID to publish it.
+                It moves to your account automatically, and nothing you wrote is lost.
+              </p>
+            ) : selectedAuthor ? (
+              <div className="flex items-center gap-2 text-sm">
+                <span className="text-muted-foreground truncate">
+                  by <span className="font-medium text-foreground">{selectedAuthor.name}</span>
+                  {' '}@{selectedAuthor.handle}
+                </span>
+              </div>
+            ) : !areAuthorsLoaded ? (
+              <p className="text-sm text-muted-foreground">Loading your author profile…</p>
+            ) : authors.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                This account has no author profile yet, so it cannot publish.
+              </p>
+            ) : null}
             {isAuthenticated && draft?.publicationType === 'article' && (
-              <fieldset className="space-y-2">
-                <legend className="text-sm font-medium">Who can read it</legend>
-                {(['public', 'gated'] as const).map((option) => (
-                  <label key={option} className="flex cursor-pointer items-start gap-2.5 text-sm">
-                    <input
-                      type="radio"
-                      name="access"
-                      className="mt-1 accent-[rgb(var(--blurple))]"
-                      checked={(draft.access || 'public') === option}
-                      onChange={() => setDraft((prev) => prev ? { ...prev, access: option } : prev)}
-                    />
-                    <span>
-                      {option === 'public' ? 'Anyone' : 'Verified humans'}
-                      {option === 'gated' && (
-                        <span className="block text-muted-foreground">
-                          Everyone else sees only the opening lines on Memorioso.
-                        </span>
-                      )}
-                    </span>
-                  </label>
-                ))}
-              </fieldset>
+              <div className="rounded-lg border border-border p-3">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                  <span className="text-sm font-medium text-foreground">Who can read it</span>
+                  <div className="flex rounded-md border border-border p-0.5 text-xs">
+                    {(['public', 'gated'] as const).map((option) => (
+                      <button
+                        key={option}
+                        type="button"
+                        aria-pressed={(draft?.access || 'public') === option}
+                        onClick={() => setDraft((prev) => prev ? { ...prev, access: option } : prev)}
+                        className={`rounded px-2.5 py-1 transition-colors ${
+                          (draft?.access || 'public') === option
+                            ? 'bg-foreground text-background'
+                            : 'text-muted-foreground hover:text-foreground'
+                        }`}
+                      >
+                        {option === 'public' ? 'Anyone' : 'Verified humans'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                  {(draft?.access || 'public') === 'public'
+                    ? 'Anyone can read the full text.'
+                    : 'Everyone sees the title and opening lines. The rest opens for readers signed in with World ID, or for agents that pay over x402.'}
+                </p>
+              </div>
+            )}
+            {isAuthenticated && (
+              isMiniKitInstalled === undefined ? (
+                <p className="text-sm text-muted-foreground">Checking World wallet availability…</p>
+              ) : canUseWorldWallet ? (
+                <p className="text-sm text-muted-foreground">
+                  After World ID verification, your World wallet will ask you to approve the on-chain registration.
+                </p>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Memorioso will sponsor and submit the on-chain registration for you.
+                </p>
+              )
             )}
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setIsConfirmOpen(false)}>Cancel</Button>
             {isAuthenticated ? (
               <Button onClick={handlePublish} disabled={!draft?.authorId}>
-                Sign with World ID
+                Verify with World ID
               </Button>
             ) : (
               <Button onClick={handleSignInToPublish}>

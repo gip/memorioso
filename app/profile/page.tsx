@@ -1,6 +1,5 @@
 import { redirect } from 'next/navigation'
 import { Suspense } from 'react'
-import { PageSkeleton } from '@/components/PageSkeleton'
 import { Profile } from '@/components/Profile'
 import { getAuthenticatedUser } from '@/lib/auth-user'
 
@@ -15,7 +14,7 @@ async function ProfileContent() {
 
 export default function ProfilePage() {
   return (
-    <Suspense fallback={<PageSkeleton />}>
+    <Suspense fallback={<div>Loading...</div>}>
       <ProfileContent />
     </Suspense>
   )

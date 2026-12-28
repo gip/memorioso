@@ -541,10 +541,10 @@
       "path": "components/CanonicalPublicationPage/index.tsx"
     },
     {
-      "path": "components/ChoiceCard/index.tsx"
+      "path": "components/DeleteDraftDialog/index.tsx"
     },
     {
-      "path": "components/DeleteDraftDialog/index.tsx"
+      "path": "components/Divider/index.tsx"
     },
     {
       "path": "components/Draft/index.test.tsx"
@@ -565,10 +565,13 @@
       "path": "components/Editor/index.tsx"
     },
     {
-      "path": "components/EmptyState/index.tsx"
+      "path": "components/ErrorState/index.tsx"
     },
     {
-      "path": "components/ErrorState/index.tsx"
+      "path": "components/Feed/index.tsx"
+    },
+    {
+      "path": "components/FeedItem/index.tsx"
     },
     {
       "path": "components/Footer/index.tsx"
@@ -577,10 +580,16 @@
       "path": "components/HomeActions/index.tsx"
     },
     {
-      "path": "components/HomeActions/use-site-account.ts"
+      "path": "components/HomeDrafts/index.tsx"
     },
     {
       "path": "components/HumanSeal/index.tsx"
+    },
+    {
+      "path": "components/LatestPublications/LoadMore.test.tsx"
+    },
+    {
+      "path": "components/LatestPublications/LoadMore.tsx"
     },
     {
       "path": "components/LatestPublications/PublicationCard.tsx"
@@ -610,12 +619,6 @@
       "path": "components/MemMark/index.tsx"
     },
     {
-      "path": "components/MessagePage/index.tsx"
-    },
-    {
-      "path": "components/Notice/index.tsx"
-    },
-    {
       "path": "components/Openship/ProjectSummaries.tsx"
     },
     {
@@ -626,9 +629,6 @@
     },
     {
       "path": "components/PageHeader/index.tsx"
-    },
-    {
-      "path": "components/PageSkeleton/index.tsx"
     },
     {
       "path": "components/Profile/index.tsx"
@@ -667,7 +667,7 @@
       "path": "components/Publication/ShortSkeleton.tsx"
     },
     {
-      "path": "components/Publication/UnlockButton.tsx"
+      "path": "components/Publication/UnlockDialog.tsx"
     },
     {
       "path": "components/Publication/index.test.tsx"
@@ -683,12 +683,6 @@
     },
     {
       "path": "components/Publication/skeleton-parts.tsx"
-    },
-    {
-      "path": "components/PublicationList/index.test.tsx"
-    },
-    {
-      "path": "components/PublicationList/index.tsx"
     },
     {
       "path": "components/PublicationNotFound/index.tsx"
@@ -709,13 +703,10 @@
       "path": "components/ShortEditor/index.tsx"
     },
     {
+      "path": "components/SiteChrome/RightPanePortal.tsx"
+    },
+    {
       "path": "components/SiteChrome/index.tsx"
-    },
-    {
-      "path": "components/SiteChrome/layout.tsx"
-    },
-    {
-      "path": "components/Tabs/index.tsx"
     },
     {
       "path": "components/TextListCard/index.tsx"
@@ -737,6 +728,12 @@
     },
     {
       "path": "components/WorldIdSessionWidget.tsx"
+    },
+    {
+      "path": "components/YourDraftsButton/index.tsx"
+    },
+    {
+      "path": "components/ui/alert.tsx"
     },
     {
       "path": "components/ui/button.tsx"
@@ -947,6 +944,9 @@
     },
     {
       "path": "lib/draft-crypto/unlock.ts"
+    },
+    {
+      "path": "lib/draft-events.ts"
     },
     {
       "path": "lib/draft-storage.test.ts"

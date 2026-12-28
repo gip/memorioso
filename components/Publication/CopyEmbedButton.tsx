@@ -3,8 +3,17 @@
 import { useState } from 'react'
 import { Check, Code2, Text } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 
-export function CopyEmbedButton({ snippet, textSnippet }: { snippet: string; textSnippet: string }) {
+export function CopyEmbedButton({
+  snippet,
+  textSnippet,
+  vertical = false,
+}: {
+  snippet: string
+  textSnippet: string
+  vertical?: boolean
+}) {
   const [copied, setCopied] = useState<'html' | 'text' | null>(null)
 
   const copy = async (value: string, kind: 'html' | 'text') => {
@@ -18,15 +27,24 @@ export function CopyEmbedButton({ snippet, textSnippet }: { snippet: string; tex
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-center gap-1">
-      <span className="text-sm text-muted-foreground">Cite as</span>
-      <Button variant="ghost" size="sm" onClick={() => copy(textSnippet, 'text')}>
-        {copied === 'text' ? <Check /> : <Text />}
-        <span aria-live="polite">{copied === 'text' ? 'Copied' : 'Text'}</span>
+    <div className={cn('flex gap-1', vertical && 'w-full flex-col')}>
+      <Button
+        variant="ghost"
+        size="sm"
+        className={cn('h-8 gap-1.5 px-2 text-xs', vertical && 'w-full justify-start')}
+        onClick={() => copy(textSnippet, 'text')}
+      >
+        {copied === 'text' ? <Check className="h-3.5 w-3.5" /> : <Text className="h-3.5 w-3.5" />}
+        {copied === 'text' ? 'Text tag copied' : 'Copy text tag'}
       </Button>
-      <Button variant="ghost" size="sm" onClick={() => copy(snippet, 'html')}>
-        {copied === 'html' ? <Check /> : <Code2 />}
-        <span aria-live="polite">{copied === 'html' ? 'Copied' : 'HTML'}</span>
+      <Button
+        variant="ghost"
+        size="sm"
+        className={cn('h-8 gap-1.5 px-2 text-xs', vertical && 'w-full justify-start')}
+        onClick={() => copy(snippet, 'html')}
+      >
+        {copied === 'html' ? <Check className="h-3.5 w-3.5" /> : <Code2 className="h-3.5 w-3.5" />}
+        {copied === 'html' ? 'HTML copied' : 'Copy HTML'}
       </Button>
     </div>
   )

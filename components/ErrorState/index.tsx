@@ -3,7 +3,6 @@
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { MemMark } from '@/components/MemMark'
-import { MessagePage } from '@/components/MessagePage'
 
 /**
  * The branded fallback behind every error boundary. Deliberately says what a reader
@@ -19,25 +18,39 @@ export const ErrorState = ({
   retry?: () => void
   /** Set when rendering outside the site chrome, so the mark still anchors the page. */
   standalone?: boolean
-}) => {
-  const message = (
-    <MessagePage
-      title="This page didn’t load"
-      actions={<>
-        {retry && <Button onClick={retry}>Try again</Button>}
-        <Button asChild variant="ghost"><Link href="/">Go home</Link></Button>
-      </>}
-      footnote={digest && <>Reference <code className="font-mono">{digest}</code></>}
-    >
-      Something broke on our side, not yours. Nothing you have written or published is
-      affected — signed publications stay on World Chain regardless.
-    </MessagePage>
-  )
+}) => (
+  <main className="flex flex-1 items-center justify-center px-4 py-20 text-center sm:py-28">
+    <div className="max-w-xl">
+      {standalone && (
+        <div className="mb-8 flex justify-center">
+          <MemMark size={32} />
+        </div>
+      )}
 
-  return standalone ? (
-    <main className="mx-auto w-full max-w-[700px] px-4 py-10">
-      <MemMark size={28} className="mb-8 text-blurple" />
-      {message}
-    </main>
-  ) : message
-}
+      <h1 className="spectral text-pretty text-3xl font-semibold leading-tight tracking-tight text-foreground sm:text-4xl">
+        This page didn’t load.
+      </h1>
+      <p className="mx-auto mt-5 max-w-lg text-pretty text-[17px] leading-relaxed text-muted-foreground">
+        Something broke on our side, not yours. Nothing you have written or published is
+        affected — signed publications stay on World Chain regardless.
+      </p>
+
+      <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+        {retry && (
+          <Button variant="blurple" onClick={retry}>
+            Try again
+          </Button>
+        )}
+        <Button asChild variant="ghost">
+          <Link href="/">Back to Memorioso</Link>
+        </Button>
+      </div>
+
+      {digest && (
+        <p className="mt-8 text-xs text-muted-foreground">
+          Reference <code className="font-mono">{digest}</code>
+        </p>
+      )}
+    </div>
+  </main>
+)

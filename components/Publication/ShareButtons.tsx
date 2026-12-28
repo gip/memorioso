@@ -40,12 +40,12 @@ export function ShareButtons({
 
   return (
     <div className={cn('flex flex-wrap items-center gap-2', className)}>
-      <Button type="button" variant="outline" size="sm" onClick={() => share('url')}>
+      <Button type="button" variant="outline" className="h-10 text-xs" onClick={() => share('url')}>
         {copied === 'url' ? <Check /> : <Share2 />}
         <span aria-live="polite">{copied === 'url' ? 'Link copied' : 'Share'}</span>
       </Button>
       {textSnippet && (
-        <Button type="button" variant="outline" size="sm" onClick={() => share('text')}>
+        <Button type="button" variant="outline" className="h-10 text-xs" onClick={() => share('text')}>
           {copied === 'text' ? <Check /> : <Text />}
           <span aria-live="polite">{copied === 'text' ? 'Text copied' : 'Share text'}</span>
         </Button>

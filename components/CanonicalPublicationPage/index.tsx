@@ -119,13 +119,13 @@ export async function CanonicalProofPage({
 
   return (
     <>
+    <Suspense fallback={null}><PublicationRevisions publicationId={publicationId} handle={publication.author_handle_libro} /></Suspense>
     <Proof
       proof={proof}
       publication={publication}
       publicationId={publicationId}
       showSignal={showSignal}
     />
-    <Suspense fallback={null}><PublicationRevisions publicationId={publicationId} handle={publication.author_handle_libro} /></Suspense>
     </>
   )
 }

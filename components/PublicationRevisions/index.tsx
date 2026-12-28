@@ -4,7 +4,6 @@ import { getAuthenticatedUser } from '@/lib/auth-user'
 import { pool } from '@/lib/db'
 import { getPublicationVersionStatus, getPublicationVersions, getPublicationRevision } from '@/lib/publication-revisions'
 import { publicationPath } from '@/lib/publication-kind'
-import { Notice } from '@/components/Notice'
 import { PublicationTimestamp } from '@/components/PublicationTimestamp'
 
 type RevisionProps = { publicationId: string; handle: string }
@@ -42,9 +41,9 @@ const VersionList = ({ versions, publicationId }: Pick<Revisions, 'versions'> & 
 export async function NewerVersionNotice({ publicationId, handle }: RevisionProps) {
   const revisions = await loadRevisions(publicationId, handle)
   if (!revisions || !revisions.available || revisions.info.isLatest) return null
-  return <Notice tone="accent" aria-label="Newer version" className="mb-8">
+  return <aside aria-label="Newer version" className="mb-7 rounded-lg border border-blurple/20 bg-blurple/5 px-4 py-3 text-sm">
     <NewerVersion latest={revisions.latest} />
-  </Notice>
+  </aside>
 }
 
 /** Below the text: history and owner actions. An original with nothing to add renders nothing. */
@@ -54,7 +53,7 @@ export async function PublicationHistory({ publicationId, handle }: RevisionProp
   const { info, available, versions, owner } = revisions
   const canRevise = owner && available && info.isLatest
   if (available && info.revisionNumber === 1 && versions.length <= 1 && !canRevise) return null
-  return <section aria-label="Publication versions" className="mt-12 space-y-2 border-t pt-5 text-sm">
+  return <section aria-label="Publication versions" className="mt-10 space-y-2 border-t border-border pt-5 text-sm">
     {info.revisionNumber > 1 && <p className="text-muted-foreground">Initially published <PublicationTimestamp date={info.initiallyPublishedAt} style="short" /></p>}
     {!available && <p className="text-muted-foreground">Latest version status is temporarily unavailable.</p>}
     {canRevise && <PublishNewVersion publicationId={publicationId} />}
@@ -66,7 +65,7 @@ export async function PublicationRevisions({ publicationId, handle }: RevisionPr
   const revisions = await loadRevisions(publicationId, handle)
   if (!revisions) return null
   const { info, available, versions, owner, current, latest } = revisions
-  return <section aria-label="Publication versions" className="mt-10 space-y-2 border-t pt-5 text-sm">
+  return <section aria-label="Publication versions" className="mb-2 mt-8 space-y-2 rounded-lg border border-border bg-muted/50 p-4 text-sm">
     <p className="text-muted-foreground">Initially published <PublicationTimestamp date={info.initiallyPublishedAt} style="short" /> · Version {info.revisionNumber}</p>
     {info.revisionNumber > 1 && current && <p className="text-muted-foreground">Updated <PublicationTimestamp date={current.publicationDate} style="short" /></p>}
     {!available ? <p className="text-muted-foreground">Latest version status is temporarily unavailable.</p> : !info.isLatest && <NewerVersion latest={latest} />}

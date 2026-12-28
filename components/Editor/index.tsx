@@ -50,7 +50,7 @@ const ToolbarButton = ({ label, active = false, onClick, children }: {
     aria-pressed={active}
     title={label}
     onClick={onClick}
-    className={`h-9 w-8 shrink-0 p-0 sm:w-9 ${active ? 'bg-blurple/10 text-blurple hover:bg-blurple/10 hover:text-blurple' : ''}`}
+    className={`h-9 w-[1.9rem] shrink-0 p-0 sm:w-9 ${active ? 'bg-blurple/10 text-blurple hover:bg-blurple/10 hover:text-blurple' : ''}`}
   >
     {children}
   </Button>
@@ -239,12 +239,13 @@ export default function Editor({
         <div
           role="toolbar"
           aria-label="Formatting"
-          className="-mx-4 mb-8 flex items-center overflow-x-auto border-b px-3 pb-2 sm:mx-0 sm:gap-1 sm:px-0"
+          className="-mx-4 mb-6 overflow-x-auto border-y bg-muted/30 px-1 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:rounded-lg sm:border sm:px-2"
         >
+        <div className="mx-auto flex w-max items-center sm:gap-1">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="h-9 shrink-0 gap-0.5 px-1.5 sm:px-3" aria-label="Text style">
-                Aa
+                Style
                 <ChevronDown className="!size-3" />
               </Button>
             </DropdownMenuTrigger>
@@ -254,15 +255,22 @@ export default function Editor({
               <DropdownMenuItem onClick={() => handleStyleChange('heading-2')}>Heading 2</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <ToolbarButton label="Bold" active={editor?.isActive('bold')} onClick={() => toggleFormat('bold')}><Bold /></ToolbarButton>
-          <ToolbarButton label="Italic" active={editor?.isActive('italic')} onClick={() => toggleFormat('italic')}><Italic /></ToolbarButton>
-          <ToolbarButton label="Underline" active={editor?.isActive('underline')} onClick={() => toggleFormat('underline')}><UnderlineIcon /></ToolbarButton>
-          <ToolbarButton label="Strikethrough" active={editor?.isActive('strike')} onClick={() => toggleFormat('strike')}><Strikethrough /></ToolbarButton>
-          <ToolbarButton label="Quote" active={editor?.isActive('blockquote')} onClick={() => toggleFormat('quote')}><Quote /></ToolbarButton>
-          <ToolbarButton label="Bulleted list" active={editor?.isActive('bulletList')} onClick={() => toggleFormat('bullet-list')}><List /></ToolbarButton>
-          <ToolbarButton label="Numbered list" active={editor?.isActive('orderedList')} onClick={() => toggleFormat('ordered-list')}><ListOrdered /></ToolbarButton>
-          <ToolbarButton label="Link" active={editor?.isActive('link')} onClick={() => setIsLinkDialogOpen(true)}><LinkIcon /></ToolbarButton>
-          <ToolbarButton label="Image" onClick={() => fileInputRef.current?.click()}><ImageIcon /></ToolbarButton>
+          <div className="flex items-center border-x sm:gap-1 sm:px-2">
+            <ToolbarButton label="Bold" active={editor?.isActive('bold')} onClick={() => toggleFormat('bold')}><Bold /></ToolbarButton>
+            <ToolbarButton label="Italic" active={editor?.isActive('italic')} onClick={() => toggleFormat('italic')}><Italic /></ToolbarButton>
+            <ToolbarButton label="Underline" active={editor?.isActive('underline')} onClick={() => toggleFormat('underline')}><UnderlineIcon /></ToolbarButton>
+            <ToolbarButton label="Strikethrough" active={editor?.isActive('strike')} onClick={() => toggleFormat('strike')}><Strikethrough /></ToolbarButton>
+            <ToolbarButton label="Quote" active={editor?.isActive('blockquote')} onClick={() => toggleFormat('quote')}><Quote /></ToolbarButton>
+          </div>
+          <div className="flex items-center border-r sm:gap-1 sm:px-2">
+            <ToolbarButton label="Link" active={editor?.isActive('link')} onClick={() => setIsLinkDialogOpen(true)}><LinkIcon /></ToolbarButton>
+            <ToolbarButton label="Image" onClick={() => fileInputRef.current?.click()}><ImageIcon /></ToolbarButton>
+          </div>
+          <div className="flex items-center sm:gap-1 sm:px-2">
+            <ToolbarButton label="Bulleted list" active={editor?.isActive('bulletList')} onClick={() => toggleFormat('bullet-list')}><List /></ToolbarButton>
+            <ToolbarButton label="Numbered list" active={editor?.isActive('orderedList')} onClick={() => toggleFormat('ordered-list')}><ListOrdered /></ToolbarButton>
+          </div>
+        </div>
           <input
             type="file"
             ref={fileInputRef}

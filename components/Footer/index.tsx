@@ -1,12 +1,21 @@
-import Link from 'next/link'
+import { Divider } from '../Divider'
 import { cn } from '@/lib/utils'
 
-const linkClass = 'transition-colors hover:text-foreground'
-
 export const Footer = ({ className }: { className?: string }) => (
-  <footer className={cn('mt-auto flex flex-wrap gap-x-4 gap-y-1 py-8 text-xs text-muted-foreground', className)}>
-    <Link href="/terms" className={linkClass}>Terms</Link>
-    <Link href="/privacy" className={linkClass}>Privacy</Link>
-    <Link href="/article/2" className={linkClass}>Early version</Link>
+  <footer className={cn('mb-8 mt-auto', className)}>
+    <Divider />
+    <div className="mt-4 text-center text-xs">
+      <div>
+        <i>
+          Memorioso is currently in the{' '}
+          <a href="/article/2" className="text-blurple hover:underline">Make It Work</a> stage.
+        </i>
+      </div>
+      <div className="mt-2 flex items-center justify-center gap-2 whitespace-nowrap">
+        <a href="/terms" className="text-blurple hover:underline">Terms of Use</a>
+        <span>•</span>
+        <a href="/privacy" className="text-blurple hover:underline">Privacy Policy</a>
+      </div>
+    </div>
   </footer>
 )

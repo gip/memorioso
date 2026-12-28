@@ -1,4 +1,4 @@
-import { PublicationRevisions } from '@/components/PublicationRevisions'
+import { NewerVersionNotice, PublicationHistory, PublicationRevisions } from '@/components/PublicationRevisions'
 import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
@@ -88,16 +88,15 @@ export async function CanonicalPublicationPage({
   ) : undefined
 
   return (
-    <>
-    <Suspense fallback={null}><PublicationRevisions publicationId={publicationId} handle={publication.author_handle_libro} /></Suspense>
     <Publication
       publication={publication}
       proof={proof}
       proofLink={publicationProofPath(expectedKind, publicationId)}
       embedManifest={embedManifest}
       bodySlot={bodySlot}
+      noticeSlot={<Suspense fallback={null}><NewerVersionNotice publicationId={publicationId} handle={publication.author_handle_libro} /></Suspense>}
+      historySlot={<Suspense fallback={null}><PublicationHistory publicationId={publicationId} handle={publication.author_handle_libro} /></Suspense>}
     />
-    </>
   )
 }
 

@@ -12,6 +12,7 @@ import { PublicationTimestamp } from '@/components/PublicationTimestamp'
 import { RightPanePortal } from '@/components/SiteChrome/RightPanePortal'
 import {
   extractReadableText,
+  isV2Publication,
   isSimpleTextPublication,
   manifestElementId,
   serializeManifestForHtml,
@@ -54,22 +55,43 @@ const PublicationByline = ({
   authorHref,
   authorHandle,
   publicationDate,
+  revisionNumber,
   className = '',
 }: {
   authorHref: string
   authorHandle: string
   publicationDate: Date | string | number
+  revisionNumber: number
   className?: string
 }) => (
-  <p className={`overflow-hidden text-ellipsis whitespace-nowrap text-[12.5px] leading-relaxed text-muted-foreground ${className}`}>
+  <p className={`text-[12.5px] leading-relaxed text-muted-foreground ${className}`}>
     <span>By </span>
     <Link href={authorHref} className="font-medium text-blurple hover:underline">
       @{authorHandle}
     </Link>
-    <span> on </span>
+    <span>{revisionNumber > 1 ? ' · Updated ' : ' on '}</span>
     <PublicationTimestamp date={publicationDate} style="short" />
+    {revisionNumber > 1 && <span> · Version {revisionNumber}</span>}
   </p>
 )
+
+const authorshipLabel = (isAgentAuthored: boolean) =>
+  isAgentAuthored ? 'Human-authorized agent' : 'Signed by a human'
+
+// Stands in for the verification card under the title wherever the right pane is hidden.
+const AuthorshipBadge = ({
+  isAgentAuthored,
+  verifyHref,
+}: {
+  isAgentAuthored: boolean
+  verifyHref?: string
+}) => {
+  const className = 'inline-flex h-10 items-center gap-1.5 rounded-md bg-[rgba(82,0,255,0.06)] px-3 text-xs font-medium text-blurple'
+  const content = <><MemMark size={16} />{authorshipLabel(isAgentAuthored)}</>
+  return verifyHref
+    ? <Link href={verifyHref} className={`${className} transition-colors hover:bg-[rgba(82,0,255,0.12)]`}>{content}</Link>
+    : <span className={className}>{content}</span>
+}
 
 const PublicationVerification = ({
   isAgentAuthored,
@@ -78,6 +100,7 @@ const PublicationVerification = ({
   textSnippet,
   shareTextSnippet,
   compact = false,
+  atEnd = false,
 }: {
   isAgentAuthored: boolean
   verifyHref?: string
@@ -85,23 +108,22 @@ const PublicationVerification = ({
   textSnippet: string | null
   shareTextSnippet: string | null
   compact?: boolean
+  /** The compact card follows the text instead of leading it. */
+  atEnd?: boolean
 }) => compact ? (
   <section
     aria-label="Publication verification"
-    className="mb-7 rounded-xl border border-zinc-200/80 bg-zinc-50/60 p-3 sm:p-4 xl:hidden"
+    className={`${atEnd ? 'mt-10' : 'mb-7'} rounded-xl border border-zinc-200/80 bg-zinc-50/60 p-3 sm:p-4 xl:hidden`}
   >
     <div className="flex items-center gap-3.5">
       <AuthorshipMark isAgentAuthored={isAgentAuthored} sealId="publication-seal-mobile" size={72} />
       <div className="min-w-0 flex-1">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-semibold text-foreground">
-            {isAgentAuthored ? 'Human-authorized agent' : 'Signed by a human'}
-          </p>
-          <ShareButtons textSnippet={shareTextSnippet} />
-        </div>
-        <Suspense fallback={null}>
-          <FreshPublicationNotice className="mt-0.5 text-xs text-muted-foreground" />
-        </Suspense>
+        <p className="text-sm font-semibold text-foreground">{authorshipLabel(isAgentAuthored)}</p>
+        {!atEnd && (
+          <Suspense fallback={null}>
+            <FreshPublicationNotice className="mt-0.5 text-xs text-muted-foreground" />
+          </Suspense>
+        )}
         {verifyHref && (
           <Link
             href={verifyHref}
@@ -110,6 +132,7 @@ const PublicationVerification = ({
             View verification
           </Link>
         )}
+        <ShareButtons textSnippet={shareTextSnippet} className="mt-2.5" />
       </div>
     </div>
     {embedSnippet && textSnippet && (
@@ -125,9 +148,9 @@ const PublicationVerification = ({
   >
     <AuthorshipMark isAgentAuthored={isAgentAuthored} sealId="publication-seal-desktop" size={112} />
     <p className="mt-4 text-sm font-semibold text-foreground">
-      {isAgentAuthored ? 'Human-authorized agent' : 'Signed by a human'}
+      {authorshipLabel(isAgentAuthored)}
     </p>
-    <ShareButtons textSnippet={shareTextSnippet} className="mt-1.5" />
+    <ShareButtons textSnippet={shareTextSnippet} className="mt-3 justify-center" />
     <Suspense fallback={null}>
       <FreshPublicationNotice className="mt-1 text-xs leading-relaxed text-muted-foreground" />
     </Suspense>
@@ -156,6 +179,8 @@ export const Publication = ({
   proofLink,
   embedManifest,
   bodySlot,
+  noticeSlot,
+  historySlot,
 }: {
   publication: PublicationType
   proof?: ProofType | null
@@ -163,6 +188,10 @@ export const Publication = ({
   embedManifest?: LibroEmbedManifestV1 | null
   /** Rendered in place of the body when access has to be decided per request. */
   bodySlot?: ReactNode
+  /** Rendered above the text, for a superseded version. */
+  noticeSlot?: ReactNode
+  /** Rendered below the text: version history and owner actions. */
+  historySlot?: ReactNode
 }) => {
   const content = publication.publication_content.html
   const title = publication.publication_title.trim()
@@ -173,6 +202,7 @@ export const Publication = ({
     (isImportedProof(proof) && proof.manifest.registration.authorship_class === 'agent')
   const authorHref = `/@${publication.author_handle_libro}`
   const publicationKind = getPublicationKind(publication)
+  const revisionNumber = isV2Publication(publication) ? publication.revision_number : 1
   const manifestId = embedManifest ? manifestElementId(embedManifest.registration.signal_hash) : null
   const embedSnippet = embedManifest ? buildLibroEmbedSnippet(embedManifest) : null
   const textSnippet = embedManifest ? buildLibroTextSnippet(embedManifest) : null
@@ -205,6 +235,7 @@ export const Publication = ({
         </RightPanePortal>
 
         <article className="pb-16 pt-5 sm:pb-20 sm:pt-10 xl:pt-16">
+          {noticeSlot}
           <PublicationVerification
             isAgentAuthored={isAgentAuthored}
             verifyHref={verifyHref}
@@ -219,6 +250,7 @@ export const Publication = ({
               authorHref={authorHref}
               authorHandle={publication.author_handle_libro}
               publicationDate={publication.publication_date}
+              revisionNumber={revisionNumber}
             />
           </div>
           {isLegacy && (
@@ -234,6 +266,7 @@ export const Publication = ({
             />
           )}
           <div className="mt-10 flex justify-center"><MemMark size={26} /></div>
+          {historySlot}
         </article>
       </>
     )
@@ -252,14 +285,7 @@ export const Publication = ({
       </RightPanePortal>
 
       <article className="pb-16 pt-5 sm:pb-20 sm:pt-8 xl:pt-12">
-        <PublicationVerification
-          isAgentAuthored={isAgentAuthored}
-          verifyHref={verifyHref}
-          embedSnippet={embedSnippet}
-          textSnippet={textSnippet}
-          shareTextSnippet={shareTextSnippet}
-          compact
-        />
+        {noticeSlot}
 
         <header className="text-center">
           <h1 className={title
@@ -278,8 +304,16 @@ export const Publication = ({
             authorHref={authorHref}
             authorHandle={publication.author_handle_libro}
             publicationDate={publication.publication_date}
+            revisionNumber={revisionNumber}
             className="mt-6 text-center"
           />
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2 xl:hidden">
+            <AuthorshipBadge isAgentAuthored={isAgentAuthored} verifyHref={verifyHref} />
+            <ShareButtons textSnippet={null} />
+          </div>
+          <Suspense fallback={null}>
+            <FreshPublicationNotice className="mt-3 text-xs text-muted-foreground xl:hidden" />
+          </Suspense>
         </header>
 
         {isLegacy && (
@@ -305,6 +339,18 @@ export const Publication = ({
         <div className="mt-10 flex justify-center">
           <MemMark size={26} />
         </div>
+
+        {historySlot}
+
+        <PublicationVerification
+          isAgentAuthored={isAgentAuthored}
+          verifyHref={verifyHref}
+          embedSnippet={embedSnippet}
+          textSnippet={textSnippet}
+          shareTextSnippet={shareTextSnippet}
+          compact
+          atEnd
+        />
       </article>
     </>
   )

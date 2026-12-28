@@ -1,6 +1,5 @@
 .editable {
-  font-family: 'Spectral';
-  src: url('/fonts/Spectral-Regular.ttf') format('truetype');
+  font-family: var(--font-spectral), Georgia, serif;
   font-weight: normal;
   font-style: normal;
 }

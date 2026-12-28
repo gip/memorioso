@@ -22,6 +22,10 @@ export function isLibroRegisteredProof(
   return isWorldIdV4Proof(proof) && Boolean(proof.libro_registration)
 }
 
+export function isImportedProof(proof?: Proof | null): proof is import('@/types').LibroImportedProof {
+  return Boolean(proof && 'proof_type' in proof && proof.proof_type === 'libro_chain_import')
+}
+
 export function isLibroAgentProof(proof?: Proof | null): proof is Extract<Proof, { proof_type: 'human_authorized_agent_signature' }> {
   return Boolean(proof && 'proof_type' in proof && proof.proof_type === 'human_authorized_agent_signature')
 }

@@ -138,8 +138,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       })
       await client.query(
         `INSERT INTO pending_libro_publications
-          (service_challenge_id, client_reference, "userId", "authorId", "draftId", signal_hash, access)
-         VALUES ($1,$2,$3,$4,$5,$6,'public')
+          (service_challenge_id, client_reference, "userId", "authorId", "draftId", signal_hash, access, draft_version)
+         VALUES ($1,$2,$3,$4,$5,$6,'public',0)
          ON CONFLICT (service_challenge_id) DO UPDATE SET signal_hash = EXCLUDED.signal_hash`,
         [challenge.challengeId, clientReference, session.user.id, author.id, draftId, challenge.signalHash.toLowerCase()],
       )
@@ -167,8 +167,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     await client.query(
       `INSERT INTO world_id_publish_challenges
-        (id, "userId", "draftId", nonce, session_commitment, signal_text, signal_hash, publication, protocol_version, registry_address, expires_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'libro-v2', $10, to_timestamp($9))`,
+        (id, "userId", "draftId", nonce, session_commitment, signal_text, signal_hash, publication, protocol_version, registry_address, expires_at, draft_version, draft_access)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'libro-v2', $10, to_timestamp($9), 0, 'public')`,
       [
         challengeId,
         session.user.id,

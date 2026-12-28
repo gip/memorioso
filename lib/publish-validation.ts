@@ -19,6 +19,9 @@ export type PublishChallengeRow = {
   publication: PublicationV2 | LibroHumanPublication
   expires_at: string | Date
   consumed_at: string | Date | null
+  draft_version?: number
+  draft_access?: PublicationAccess
+  draft_price?: string | null
 }
 
 /**
@@ -56,7 +59,9 @@ export async function cleanupFinishedPublishChallenges(client: PoolClient): Prom
   await client.query(
     `DELETE FROM world_id_publish_challenges
      WHERE consumed_at < CURRENT_TIMESTAMP - INTERVAL '1 hour'
-        OR (consumed_at IS NULL AND expires_at < CURRENT_TIMESTAMP - INTERVAL '1 day')`
+        OR (consumed_at IS NULL AND expires_at < CURRENT_TIMESTAMP - INTERVAL '1 day'
+            AND NOT EXISTS (SELECT 1 FROM libro_publish_registrations r
+              WHERE r."challengeId" = world_id_publish_challenges.id AND r.finalized_at IS NULL))`
   )
 }
 

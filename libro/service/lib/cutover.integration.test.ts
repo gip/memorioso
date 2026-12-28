@@ -22,7 +22,7 @@ vi.mock('./chain', async (original) => ({ ...await original<object>(),
 }))
 vi.mock('./handle-claims', async original => ({ ...await original<object>(), signingHandleClaim: async () => null }))
 import { pool } from './db'
-import { createHumanChallenge, getSigningChallenge } from './human-publications'
+import { cleanupAbandonedChallenges, createHumanChallenge, getSigningChallenge, publicationStatus } from './human-publications'
 import { finalizeSigning, prepareSigning, signingContext, recordWalletSubmission, relaySigning } from './human-signing'
 import { createAgentRegistrationChallenge, finalizeAgentSigning } from './agent-registrations'
 import { revokeAgent } from './agent-revocation'
@@ -210,6 +210,12 @@ describe.skipIf(!test.url)('Libro cutover with Postgres', () => {
     const prepared = await prepareSigning(item.capability, item.proof)
     await recordWalletSubmission(item.capability, prepared.registrationId, hash('b'))
     await pool.query("UPDATE libro_publish_challenges SET expires_at = CURRENT_TIMESTAMP - INTERVAL '1 hour'")
+    await challenge()
+    await pool.query("UPDATE libro_publish_challenges SET expires_at = CURRENT_TIMESTAMP - INTERVAL '2 days'")
+    await cleanupAbandonedChallenges()
+    expect((await pool.query('SELECT id FROM libro_publish_challenges')).rows).toEqual([{ id: item.value.challengeId }])
+    expect(await publicationStatus({ principal, challengeId: item.value.challengeId }))
+      .toMatchObject({ state: 'prepared', signingUrl: item.value.signingUrl })
     const resume = await signingContext(new Request('https://libro.test'), item.capability)
     expect(resume).toMatchObject({ prepared: { registrationId: prepared.registrationId, userOpHash: hash('b') } })
     const input = { registrationId: prepared.registrationId, submissionMethod: 'world_wallet' as const, transactionHash: hash('c') }
@@ -217,7 +223,10 @@ describe.skipIf(!test.url)('Libro cutover with Postgres', () => {
     expect(await finalizeSigning(item.capability, input)).toEqual(first)
     expect((await pool.query('SELECT * FROM libro_publications')).rows).toHaveLength(1)
     expect((await pool.query('SELECT feed_excerpt FROM libro_publications')).rows[0].feed_excerpt).toBe('Human writing.')
-    expect((await pool.query('SELECT * FROM libro_service_events')).rows).toHaveLength(1)
+    const events = (await pool.query('SELECT * FROM libro_service_events')).rows
+    expect(events).toHaveLength(1)
+    expect(await publicationStatus({ principal, challengeId: item.value.challengeId }))
+      .toMatchObject({ state: 'finalized', event: { id: events[0].id, data: events[0].payload } })
   })
 
   it('rejects unprepared expired challenges and recovery by another identity', async () => {
@@ -226,6 +235,15 @@ describe.skipIf(!test.url)('Libro cutover with Postgres', () => {
     await expect(signingContext(new Request('https://libro.test'), item.capability)).rejects.toMatchObject({ code: 'IDENTITY_MISMATCH' })
     await pool.query("UPDATE libro_publish_challenges SET expires_at = CURRENT_TIMESTAMP - INTERVAL '1 hour'")
     await expect(getSigningChallenge(item.capability)).rejects.toMatchObject({ code: 'INVALID_CAPABILITY' })
+  })
+
+  it('checks a prepared v1 agent registration against its stored registry after upgrade', async () => {
+    const item = await createAgentRegistrationChallenge({ principal, controllerAddress: `0x${'2'.repeat(40)}`,
+      agentAddress: `0x${'3'.repeat(40)}`, expiresAt: new Date(Date.now()+3600000).toISOString() })
+    const registry = process.env.NEXT_PUBLIC_LIBRO_REGISTRY_ADDRESS
+    await pool.query('UPDATE libro_agent_registrations SET registry_address=$1 WHERE id=$2', [registry, item.registrationId])
+    await finalizeAgentSigning(new URL(item.signingUrl).pathname.split('/').pop()!, { transactionHash: hash('d') })
+    expect(test.verifyAgent).toHaveBeenLastCalledWith(expect.objectContaining({ registryAddress: registry }))
   })
 
   it('records an implicit agent claim and verifies revocation before updating the database', async () => {

@@ -19,7 +19,7 @@ import {
   serializeManifestForHtml,
   type LibroEmbedManifestV1,
 } from '@libro/core'
-import { isLibroAgentProof, isLibroRegisteredProof } from '@/lib/publication-status'
+import { isImportedProof, isLibroAgentProof, isLibroRegisteredProof } from '@/lib/publication-status'
 import type { Proof, PublicationRecord } from '@/types'
 import { publicationPathFor } from '@/lib/publication-kind'
 
@@ -59,6 +59,12 @@ export function buildLibroEmbedManifest(
   proof: Proof | null | undefined,
   publicationId?: string
 ): LibroEmbedManifestV1 {
+  if (isImportedProof(proof)) {
+    const { version: _version, ...payload } = publication
+    const { schema, claim, registration } = proof.manifest
+    // Recompute the commitment from the actual record and use only local source URLs.
+    return validateManifest({ schema, claim, registration, publication: parseLibroPublication(payload) }, publication, publicationId)
+  }
   const isHuman = isLibroRegisteredProof(proof)
   const isAgent = isLibroAgentProof(proof)
   if (!isHuman && !isAgent) throw new LibroEmbedUnavailableError('Publication does not have a Libro registration')
@@ -110,6 +116,10 @@ export function buildLibroEmbedManifest(
     },
   }
 
+  return validateManifest(manifest, publication, publicationId)
+}
+
+function validateManifest(manifest: LibroEmbedManifestV1, publication: PublicationRecord, publicationId?: string) {
   const appUrl = normalizeAppUrl()
   if (appUrl && publicationId) {
     const publicationUrl = `${appUrl}${publicationPathFor(publication, publicationId)}`

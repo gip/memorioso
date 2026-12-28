@@ -120,15 +120,28 @@ export async function createHumanChallenge(input: {
   }
 }
 
+export async function cleanupAbandonedChallenges() {
+  // Prepared operations retain their signed snapshot until finalization.
+  await pool.query(
+    `DELETE FROM libro_publish_challenges c
+     WHERE c.expires_at < CURRENT_TIMESTAMP - INTERVAL '1 day'
+       AND c.consumed_at IS NULL
+       AND NOT EXISTS (SELECT 1 FROM libro_human_registrations r WHERE r.challenge_id = c.id)`,
+  )
+}
+
 export async function publicationStatus(input: {
   principal: OAuthPrincipal
   challengeId: string
 }) {
   const result = await pool.query(
     `SELECT c.id, c.signal_hash, c.expires_at, c.consumed_at, r.id AS registration_id,
-       r.transaction_hash, r.publication_id, r.finalized_at
+       r.transaction_hash, r.publication_id, r.finalized_at,
+       e.id AS event_id, e.occurred_at, e.origin_client_id, e.payload
      FROM libro_publish_challenges c
      LEFT JOIN libro_human_registrations r ON r.challenge_id = c.id
+     LEFT JOIN libro_service_events e ON e.aggregate_id = r.publication_id::text
+       AND e.event_type = 'publication.finalized' AND e.origin_client_id = c.origin_client_id
      WHERE c.id = $1 AND c.identity_id = $2 AND c.origin_client_id = $3`,
     [input.challengeId, input.principal.identityId, input.principal.clientId],
   )
@@ -145,6 +158,13 @@ export async function publicationStatus(input: {
     challengeId: row.id,
     signalHash: row.signal_hash,
     state,
+    ...(state === 'prepared' ? {
+      signingUrl: browserUrl(`/sign/${deriveCapability(row.id, signingCapabilitySecret())}`),
+    } : {}),
+    ...(row.event_id ? { event: {
+      id: row.event_id, type: 'publication.finalized', occurredAt: row.occurred_at,
+      originClientId: row.origin_client_id, aggregateId: String(row.publication_id), data: row.payload,
+    } } : {}),
     registrationId: row.registration_id || null,
     transactionHash: row.transaction_hash || null,
     publicationId: row.publication_id ? String(row.publication_id) : null,
@@ -153,7 +173,7 @@ export async function publicationStatus(input: {
 
 export async function getSigningChallenge(capability: string) {
   const result = await pool.query(
-    `SELECT c.id, c.identity_id, c.signal_hash, c.signal_text, c.publication, c.expires_at, c.consumed_at,
+    `SELECT c.id, c.identity_id, c.origin_client_id, c.signal_hash, c.signal_text, c.publication, c.expires_at, c.consumed_at,
        a.name, a.handle, r.id AS registration_id, r.transaction,
        r.transaction_hash, r.user_op_hash, r.submission_method, r.publication_id
      FROM libro_publish_challenges c JOIN libro_authors a ON a.id = c.author_id

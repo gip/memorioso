@@ -61,6 +61,16 @@ export function isV2Publication(value: unknown): value is LibroPublicationV3Payl
   return Boolean(value && typeof value === 'object' && 'publication_schema' in value &&
     (value.publication_schema === LIBRO_PUBLICATION_SCHEMA_V3 || value.publication_schema === LIBRO_AGENT_PUBLICATION_SCHEMA_V3))
 }
+// Only new preparations are bounded. Historical signatures must remain verifiable.
+export function publicationMetadataError(title: unknown, subtitle: unknown): string | null {
+  for (const [name, text] of [['title', title], ['subtitle', subtitle]] as const) {
+    if (typeof text === 'string' && Array.from(text).length > 255) {
+      return `Publication ${name} is limited to 255 characters`
+    }
+  }
+  return null
+}
+
 export function parseLibroPublicationV3(value: unknown): LibroPublicationV3Payload | LibroAgentPublicationV3Payload {
   if (!isV2Publication(value)) throw new Error('Unsupported publication schema')
   const human = value.publication_schema === LIBRO_PUBLICATION_SCHEMA_V3

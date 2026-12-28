@@ -163,6 +163,7 @@ export async function PUT(
            SELECT finalized."publicationId"
            FROM libro_publish_registrations finalized
            WHERE finalized."draftId" = r."draftId"
+             AND finalized.draft_version IS NOT DISTINCT FROM r.draft_version
              AND finalized."userId" = r."userId"
              AND finalized.finalized_at IS NOT NULL
              AND finalized."publicationId" IS NOT NULL
@@ -327,10 +328,11 @@ export async function PUT(
          WHERE "draftId" = $1
            AND "userId" = $2
            AND finalized_at IS NOT NULL
+           AND draft_version IS NOT DISTINCT FROM $3::integer
            AND "publicationId" IS NOT NULL
          ORDER BY finalized_at ASC
          LIMIT 1`,
-        [draftId, authenticatedUser.id]
+        [draftId, authenticatedUser.id, challenge.draft_version ?? null]
       )
       if (finalizedResult.rows[0]?.publicationId) {
         stage = 'commit'
@@ -394,13 +396,24 @@ export async function PUT(
           storedPublication.publication_title,
           storedPublication.publication_subtitle,
           storedPublication.publication_date,
-          draft.access,
-          draft.access_price_usd || null,
+          challenge.draft_access ?? draft.access,
+          challenge.draft_access ? challenge.draft_price : draft.access_price_usd || null,
         ]
       )
 
       const familyIds = await persistLocalPublicationRevision(client, String(articleResult.rows[0].id), storedPublication as import('@libro/core').LibroPublicationPayload)
-      await client.query('UPDATE drafts SET status = $1 WHERE id = $2', ['published', draftId])
+      await client.query(
+        `UPDATE drafts SET status = $1 WHERE id = $2 AND "userId" = $3
+           AND (edit_version = $4 OR ($4 IS NULL AND modified_at <=
+             (SELECT created_at FROM world_id_publish_challenges WHERE id = $5)))`,
+        ['published', draftId, authenticatedUser.id, challenge.draft_version ?? null, challenge.id],
+      )
+      await client.query(
+        `UPDATE drafts SET previous_publication_id = $1
+         WHERE id = $2 AND "userId" = $3 AND "authorId" = $4 AND status = 'editing'
+           AND edit_version > $5`,
+        [articleResult.rows[0].id, draftId, authenticatedUser.id, draft.authorId, challenge.draft_version ?? null],
+      )
       await client.query(
         'UPDATE world_id_publish_challenges SET consumed_at = CURRENT_TIMESTAMP WHERE id = $1',
         [challenge.id]

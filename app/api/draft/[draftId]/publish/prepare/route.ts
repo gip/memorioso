@@ -179,8 +179,8 @@ export async function PUT(
     const registrationResult = await client.query(
       `INSERT INTO libro_publish_registrations
         ("userId", "draftId", "challengeId", signal_hash, contract_signal_hash, handle_hash,
-         session_commitment, session_nullifier, chain_id, registry_address, proof, transaction)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+         session_commitment, session_nullifier, chain_id, registry_address, proof, transaction, draft_version)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
        ON CONFLICT ("challengeId") DO UPDATE
        SET "challengeId" = libro_publish_registrations."challengeId"
        RETURNING id, signal_hash, handle_hash, chain_id, registry_address, transaction, "publicationId"`,
@@ -188,7 +188,7 @@ export async function PUT(
         authenticatedUser.id, draftId, challenge.id, prepared.signalHash,
         prepared.signalHashUint256, prepared.handleHash, prepared.sessionCommitment,
         prepared.sessionNullifier, libroConfig.chainId, libroConfig.registryAddress, proof,
-        prepared.transaction,
+        prepared.transaction, challenge.draft_version ?? null,
       ]
     )
     await client.query('COMMIT')

@@ -10,6 +10,7 @@
 // the ciphertext that replaced it.
 
 import { DRAFT_ENCRYPTION_V1 } from '@/lib/draft-crypto'
+import { publicationMetadataError } from '@libro/core'
 import { PUBLICATION_SUBTITLE_MAX_LENGTH } from '@/lib/publication-limits'
 
 /** Room for a long article plus base64 overhead, without allowing unbounded rows. */
@@ -75,6 +76,8 @@ export function parseDraftStorageFields(body: DraftBody): DraftStorageParse {
   if (typeof body.subtitle === 'string' && body.subtitle.length > PUBLICATION_SUBTITLE_MAX_LENGTH) {
     return { ok: false, message: `Draft subtitle must be ${PUBLICATION_SUBTITLE_MAX_LENGTH} characters or fewer` }
   }
+  const metadataError = publicationMetadataError(body.title, body.subtitle)
+  if (metadataError) return { ok: false, message: metadataError }
   if (typeof body.content !== 'object' || body.content === null) {
     return { ok: false, message: 'Draft content is required' }
   }

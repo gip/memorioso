@@ -55,7 +55,8 @@ describe('revision event projection', () => {
   })
   it('acknowledges unrelated families without adding them to the local feed', async () => {
     database({ previous: null })
-    expect(await (await POST(request(event()))).json()).toMatchObject({ ignored: true })
+    const unrelated = { ...event(), destinationClientId: 'unrelated' }
+    expect(await (await POST(request(unrelated))).json()).toMatchObject({ ignored: true })
     expect(mocks.query.mock.calls.some(([sql]) => sql.includes('INSERT INTO publication_policies'))).toBe(false)
   })
   it('rolls back the event acknowledgement when a known family arrives out of order so delivery can retry', async () => {
@@ -63,6 +64,13 @@ describe('revision event projection', () => {
     expect((await POST(request(event()))).status).toBe(409)
     expect(mocks.query).toHaveBeenCalledWith('ROLLBACK')
     expect(mocks.query).not.toHaveBeenCalledWith('COMMIT')
+  })
+  it('retries a cross-client revision even before the root arrives', async () => {
+    database({ previous: null })
+    expect((await POST(request(event()))).status).toBe(409)
+    expect(mocks.query).toHaveBeenCalledWith('ROLLBACK')
+    database()
+    expect((await POST(request(event()))).status).toBe(200)
   })
   it('deduplicates before mutating family state', async () => {
     database({ duplicate: true })

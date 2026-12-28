@@ -21,6 +21,14 @@ describe('publication revision authority and recovery', () => {
     await validatePublicationRevision(publication,'author')
     expect(mocks.read).toHaveBeenCalledWith(publication.previous_publication, process.env.LIBRO_RPC_URL)
   })
+  it.each(['publication_title', 'publication_subtitle'])('bounds %s before signing for human and agent updates', async field => {
+    for (const agent of [false, true]) {
+      await expect(validatePublicationRevision({ ...publication, [field]: 'x'.repeat(256) }, 'author', agent))
+        .rejects.toMatchObject({ status: 400, code: 'INVALID_PUBLICATION' })
+    }
+    expect(mocks.read).not.toHaveBeenCalled()
+    await validatePublicationRevision({ ...publication, [field]: '🌿'.repeat(255) }, 'author')
+  })
   it.each([
     ['another author',publication,'someone-else',false,403],
     ['agent replacing a human',publication,'author',true,403],

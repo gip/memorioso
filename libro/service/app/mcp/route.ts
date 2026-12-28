@@ -262,7 +262,7 @@ function createHandler() {
     })
 
     server.registerTool('publish_human', {
-      description: 'Create or resume a human publication. The author completes World ID signing in a Libro page. For v2, author_reference is optional; if supplied, use the authorReference returned by whoami.',
+      description: 'Create or resume a human publication. The author completes World ID signing in a Libro page. Use libro-publication-v3 with libro-v2. The author_reference is optional; if supplied, use the authorReference returned by whoami.',
       inputSchema: z.object({
         publication: z.record(z.string(), z.unknown()),
         clientReference: z.string().min(1).max(256).optional(),

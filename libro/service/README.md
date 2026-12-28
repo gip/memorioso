@@ -126,7 +126,7 @@ hours old. Client metadata documents are preferred, pre-registration is supporte
 and dynamic registration is a compatibility fallback. Neither discovered nor dynamically
 registered clients receive a trusted author-reference namespace.
 
-Human v2 publications may omit `author_reference`. When supplying it, use the exact
+Human v3 publications may omit `author_reference`. When supplying it, use the exact
 `authorReference` returned by MCP `whoami`; other namespaces or author IDs are rejected.
 For Memorioso, `LIBRO_AUTHOR_NAMESPACE` must equal the `NEXT_PUBLIC_APP_URL` origin,
 without a path or trailing slash. The copy command validates this before database access.
@@ -185,6 +185,14 @@ of creating another proof. The draft publish action opens World ID directly with
 button. A retry button appears only after a failure or cancellation. World wallet operation hashes
 are saved before polling. New, unprepared challenges still expire normally. Successful finalization
 and its handle claim commit together.
+
+Apply Memorioso migration 027 and Libro migration 007 before deploying recovery support.
+They widen published metadata for historical recovery, record the saved draft version and
+index the service event used for polling. New titles and subtitles remain limited to 255 characters.
+Keep the authenticated `deliver_events` job running. It retries missing predecessors and
+removes unprepared challenges one day after expiry. Prepared operations keep their snapshot.
+Authenticated status polling reuses the original event ID for atomic acknowledgement.
+Treat a returned signing URL as a capability and keep it out of logs.
 
 ## Regression verification
 
@@ -278,8 +286,8 @@ This change does not apply production migrations or broadcast deployments.
    Production and `stage` builds reject missing, invalid or identical addresses. This checks syntax
    only. Configure the same addresses for the [extension build](../chrome-extension/README.md).
 4. Freeze canonical writes and settlements, drain pending work, and back up both databases.
-   Run `pnpm db:migrate` through 026 for Memorioso and `pnpm --filter @libro/service db:migrate`
-   through 006 on the separate Libro database. Observe the 013 backup guard and 020–022 procedure.
+   Run `pnpm db:migrate` through 027 for Memorioso and `pnpm --filter @libro/service db:migrate`
+   through 007 on the separate Libro database. Observe the 013 backup guard and 020–022 procedure.
    The runner commits 025–026 together and 005–006 together, preserving the old conflict targets.
    If 025 or 005 was already applied, the runner applies its remaining compatibility migration.
    Legacy claims stay in `libro_handle_claims` and explicit registry claims move to

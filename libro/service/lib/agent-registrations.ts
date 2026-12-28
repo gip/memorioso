@@ -256,6 +256,7 @@ export async function finalizeAgentSigning(capability: string, input: { transact
   if (!/^0x[0-9a-f]{64}$/i.test(input.transactionHash)) throw new ServiceError('INVALID_TRANSACTION', 'Transaction hash is invalid', 400)
   if (row.finalized_at) return { registrationId: row.id, registrationHash: row.registration_hash }
   const registered = await verifyAgentRegistration({
+    registryAddress: row.registry_address,
     transactionHash: input.transactionHash as Hex,
     registrationHash: row.registration_hash as Hex,
     handleHash: row.handle_hash as Hex,

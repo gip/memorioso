@@ -120,6 +120,16 @@ function agentProof(): LibroAgentProofV1 {
 }
 
 describe('Libro embed generation', () => {
+  it('supports imported human and agent publications without trusting changed content', () => {
+    for (const [payload, original] of [[publication, proof()], [agentPublication, agentProof()]] as const) {
+      const record = { ...payload, version: '3' } as PublicationRecord
+      const manifest = buildLibroEmbedManifest(record, original, '42')
+      const imported = { proof_type: 'libro_chain_import' as const, imported_at: new Date().toISOString(), manifest }
+      expect(buildLibroEmbedManifest(record, imported, '42')).toEqual(manifest)
+      expect(() => buildLibroEmbedManifest({ ...record, publication_title: 'Changed' }, imported)).toThrow()
+    }
+  })
+
   it('builds a v1 embed envelope around a human publication v2 payload', () => {
     const manifest = buildLibroEmbedManifest(
       { ...publicationV2, version: '3' } as PublicationRecord,

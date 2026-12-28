@@ -8,26 +8,28 @@ const test = vi.hoisted(() => {
   const url = process.env.LIBRO_TEST_DATABASE_URL
   const schema = `p1_memorioso_${process.pid}`
   if (url) { const scoped = new URL(url); scoped.searchParams.set('options', `-c search_path=${schema},public`); process.env.DATABASE_URL = scoped.toString() }
-  return { url, schema, user: { id: 0, handle:'ada' }, service:vi.fn(), status:vi.fn(), challenge:vi.fn(), revision:vi.fn(), list:vi.fn() }
+  return { url, schema, user: { id: 0, handle:'ada' }, service:vi.fn(), status:vi.fn(), challenge:vi.fn(), revision:vi.fn(), list:vi.fn(), record:vi.fn() }
 })
+vi.mock('next/cache', async original => ({ ...await original<object>(), revalidateTag: vi.fn() }))
 vi.mock('@/lib/auth-user', () => ({ getAuthenticatedUser: async () => test.user }))
 vi.mock('@/lib/libro-service/token-store', () => ({ getLibroAccessToken: async () => 'oauth-token' }))
 vi.mock('@/lib/libro-service/client', async original => ({
   ...await original<object>(), listServicePublications: test.list,
   serviceUserRequest: test.service, getServiceHumanPublicationStatus: test.status,
-  createServiceHumanPublication: test.challenge,
+  createServiceHumanPublication: test.challenge, getServicePublication: test.record,
 }))
 vi.mock('@/lib/publication-revisions', () => ({ getRevisionSource: test.revision, PublicationRevisionError: class extends Error {} }))
 import { POST as saveDraft } from '@/app/api/draft/route'
 import { POST as publishContext } from '@/app/api/world-id/publish-context/route'
-import { getLockedDraftForPublish } from '@/lib/publish-validation'
+import { cleanupFinishedPublishChallenges, getLockedDraftForPublish } from '@/lib/publish-validation'
 import { pool } from '@/lib/db'
 import { getLatestPublications } from '@/lib/db/objects'
 import { POST as createConnection } from '@/app/api/extension/auth/connect/route'
 import { GET as consentPage, POST as approveConnection } from '@/app/api/extension/auth/connect/[id]/route'
 import { POST as pollConnection } from '@/app/api/extension/auth/connect/[id]/token/route'
 import { PATCH as updateProfile } from '@/app/api/author/[authorId]/route'
-import { GET as publicationStatus } from '@/app/api/draft/[draftId]/publish/status/route'
+import { GET as openDraft } from '@/app/api/draft/[draftId]/route'
+import { GET as publicationStatus, PUT as saveSubmission } from '@/app/api/draft/[draftId]/publish/status/route'
 
 let admin:Pool
 let authorId:string
@@ -68,6 +70,41 @@ describe.skipIf(!test.url)('Memorioso cutover with Postgres',()=>{
       expect(response.status).toBe(200)
       const pending = await pool.query('SELECT * FROM pending_libro_publications WHERE "draftId" = $1', [draftId])
       expect(pending.rows[0]).toMatchObject({ ...expected, previous_publication_id: predecessor })
+    } finally { vi.unstubAllEnvs() }
+  })
+
+  it('sweeps abandoned prose while retaining expired prepared operations', async () => {
+    const draftId = randomUUID()
+    await pool.query(`INSERT INTO drafts (id,"userId","authorId",status,title,content,history)
+      VALUES ($1,$2,$3,'editing','Title','{}','{}')`, [draftId, test.user.id, authorId])
+    const ids = [randomUUID(), randomUUID()]
+    for (const id of ids) {
+      await pool.query(`INSERT INTO world_id_publish_challenges
+        (id,"userId","draftId",nonce,session_commitment,signal_text,signal_hash,publication,expires_at)
+        VALUES ($1,$2,$3,$4,'commitment','text','hash','{}',CURRENT_TIMESTAMP - INTERVAL '2 days')`,
+        [id, test.user.id, draftId, randomUUID()])
+    }
+    await pool.query(`INSERT INTO libro_publish_registrations
+      ("userId","draftId","challengeId",signal_hash,contract_signal_hash,handle_hash,session_commitment,session_nullifier,
+       chain_id,registry_address,proof,transaction,transaction_hash)
+      VALUES ($1,$2,$3,'hash','hash','handle','commitment','1',480,'registry','{}','{}','tx')`, [test.user.id, draftId, ids[0]])
+    const client = await pool.connect()
+    try { await cleanupFinishedPublishChallenges(client) } finally { client.release() }
+    expect((await pool.query('SELECT id FROM world_id_publish_challenges WHERE "draftId"=$1', [draftId])).rows).toEqual([{ id: ids[0] }])
+    vi.stubEnv('LIBRO_SERVICE_WRITES_ENABLED', '0')
+    try {
+      const context = { params: Promise.resolve({ draftId }) }
+      const open = async () => (await openDraft(request('https://memorioso.test/draft'), context)).json()
+      expect(await open()).toMatchObject({ recovery: { transactionHash: 'tx' } })
+      const registrationId = (await open()).recovery.registrationId
+      await pool.query('UPDATE libro_publish_registrations SET transaction_hash=NULL WHERE id=$1', [registrationId])
+      const wallet = (userOpHash: string) => saveSubmission(new NextRequest('https://memorioso.test/status', {
+        method: 'PUT', body: JSON.stringify({ registrationId, userOpHash }),
+      }), context)
+      const userOpHash = '0x' + '9'.repeat(64)
+      expect((await wallet(userOpHash)).status).toBe(200)
+      expect((await wallet('0x' + '1'.repeat(64))).status).toBe(409)
+      expect(await open()).toMatchObject({ recovery: { registrationId, userOpHash } })
     } finally { vi.unstubAllEnvs() }
   })
 
@@ -172,5 +209,74 @@ describe.skipIf(!test.url)('Memorioso cutover with Postgres',()=>{
       expect((await publicationStatus(request('https://memorioso.test/status'),context)).status).toBe(404)
       expect(test.status).toHaveBeenCalledTimes(2)
     } finally {test.user.id=ownerId}
+  })
+
+  it('starts a revision of a verified import with one service read and the local policy', async () => {
+    const [{ publication, signalHash }] = JSON.parse(await readFile(
+      new URL('../../libro/core/fixtures/publication-v2-vectors.json', import.meta.url), 'utf8',
+    ))
+    const { getRevisionSource } = await vi.importActual<typeof import('@/lib/publication-revisions')>('@/lib/publication-revisions')
+    vi.stubEnv('LIBRO_SERVICE_READS_ENABLED', '1')
+    vi.stubEnv('NEXT_PUBLIC_LIBRO_V1_REGISTRY_ADDRESS', '0x' + '1'.repeat(40))
+    vi.stubEnv('NEXT_PUBLIC_LIBRO_V2_REGISTRY_ADDRESS', publication.publication_registry)
+    try {
+      const registration = {
+        chain_id: 480, registry_address: publication.publication_registry,
+        handle_hash: publication.author_handle_hash_libro, signal_hash: signalHash,
+        transaction_hash: '0x' + '9'.repeat(64), authorship_class: 'human',
+      }
+      const record = {
+        id: '803', authorId, signal: publication, signalHash, version: 'libro-v2',
+        revision: { isLatest: true, statusAvailable: true, revisionNumber: 1, initiallyPublishedAt: publication.publication_date },
+        proof: { proof_type: 'libro_chain_import', manifest: { schema: 'libro-embed-v1', claim: 'human-signed', publication, registration } },
+      }
+      test.record.mockResolvedValue(record)
+      await expect(getRevisionSource('803')).rejects.toMatchObject({ status: 404 })
+      expect(test.record).not.toHaveBeenCalled()
+      await pool.query(`INSERT INTO publication_policies (publication_id,signal_hash,"authorId",access)
+        VALUES (803,$1,$2,'gated')`, [signalHash, authorId])
+      await expect(getRevisionSource('803')).resolves.toMatchObject({
+        draft: { access: 'gated', authorId }, revisionNumber: 2, previousPublication: { signal_hash: signalHash },
+      })
+      expect(test.record).toHaveBeenCalledTimes(1)
+      test.record.mockResolvedValue({ ...record, revision: { ...record.revision, statusAvailable: false } })
+      await expect(getRevisionSource('803')).rejects.toMatchObject({ status: 503 })
+    } finally { vi.unstubAllEnvs() }
+  })
+
+  it('replays the original event through polling and preserves later draft edits', async () => {
+    process.env.LIBRO_OAUTH_CLIENT_ID = 'memorioso'
+    const draftId = randomUUID(), challengeId = randomUUID(), eventId = randomUUID()
+    const hash = '0x' + '7'.repeat(64)
+    await pool.query(`INSERT INTO drafts (id,"userId","authorId",status,title,content,history,previous_publication_id)
+      VALUES ($1,$2,$3,'editing','Original','{"html":"Draft"}','{}',701)`, [draftId, test.user.id, authorId])
+    await pool.query(`INSERT INTO pending_libro_publications
+      (service_challenge_id,client_reference,"userId","authorId","draftId",signal_hash,access,previous_publication_id,draft_version)
+      VALUES ($1,'ref',$2,$3,$4,$5,'gated',701,0)`, [challengeId, test.user.id, authorId, draftId, hash])
+    await pool.query(`UPDATE drafts SET title = 'Later edit' WHERE id = $1`, [draftId])
+    const event = {
+      id: eventId, occurredAt: new Date().toISOString(), originClientId: 'memorioso', aggregateId: '702',
+      type: 'publication.finalized' as const,
+      data: { publicationId: '702', authorId, clientReference: 'ref', signalHash: hash,
+        revision: { rootPublicationId: '701', previousPublicationId: '701', revisionNumber: 2, initiallyPublishedAt: new Date().toISOString() } },
+    }
+    test.status.mockResolvedValue({ state: 'finalized', signalHash: hash, publicationId: '702', event })
+    const opened = await openDraft(request('https://memorioso.test/draft'), { params: Promise.resolve({ draftId }) })
+    expect(await opened.json()).toMatchObject({ recovery: { service: true, challengeId } })
+    const poll = () => publicationStatus(request('https://memorioso.test/status'), { params: Promise.resolve({ draftId }) })
+    expect((await poll()).status).toBe(502)
+    expect((await pool.query('SELECT * FROM processed_libro_events WHERE event_id=$1', [eventId])).rowCount).toBe(0)
+    await pool.query(`INSERT INTO publication_policies (publication_id, signal_hash, "authorId", origin_client_id, access)
+      VALUES (701,$1,$2,'memorioso','gated')`, ['0x' + '8'.repeat(64), authorId])
+    expect(await (await poll()).json()).toMatchObject({ state: 'finalized', publicationId: '702' })
+    expect((await pool.query('SELECT * FROM publication_policies WHERE publication_id=702')).rows[0])
+      .toMatchObject({ root_publication_id: '701', previous_publication_id: '701', revision_number: 2, access: 'gated' })
+    expect((await pool.query('SELECT * FROM drafts WHERE id=$1', [draftId])).rows[0])
+      .toMatchObject({ status: 'editing', edit_version: 2, title: 'Later edit', previous_publication_id: '702' })
+    const reopened = await openDraft(request('https://memorioso.test/draft'), { params: Promise.resolve({ draftId }) })
+    expect(await reopened.json()).toMatchObject({ recovery: null, data: { previousPublicationId: '702' } })
+    const { projectLibroEvent } = await import('./project-event')
+    expect(await projectLibroEvent(event)).toMatchObject({ duplicate: true })
+    test.status.mockReset()
   })
 })

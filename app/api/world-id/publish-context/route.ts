@@ -101,7 +101,7 @@ async function createPublishContext(req: NextRequest): Promise<NextResponse> {
     const { rows } = await client.query(
       `SELECT
         d.id,
-        d.status,
+        d.status, d.edit_version,
         d.publication_type AS "publicationType",
         d.previous_publication_id,
         d.access, d.access_price_usd,
@@ -123,6 +123,9 @@ async function createPublishContext(req: NextRequest): Promise<NextResponse> {
     }
 
     const draft = rows[0]
+    if (body.draftVersion != null && body.draftVersion !== draft.edit_version) {
+      return NextResponse.json({ success: false, message: 'The draft changed after saving. Reload it before signing.' }, { status: 409 })
+    }
 
     if (!draft.authorId) {
       return NextResponse.json({ success: false, message: "Author is required" }, { status: 400 })
@@ -179,13 +182,11 @@ async function createPublishContext(req: NextRequest): Promise<NextResponse> {
       await client.query(
         `INSERT INTO pending_libro_publications
           (service_challenge_id, client_reference, "userId", "authorId", "draftId",
-           signal_hash, access, previous_publication_id, access_price_usd)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
-         ON CONFLICT (service_challenge_id) DO UPDATE SET
-           signal_hash = EXCLUDED.signal_hash, access = EXCLUDED.access,
-           previous_publication_id = EXCLUDED.previous_publication_id, access_price_usd = EXCLUDED.access_price_usd`,
+           signal_hash, access, previous_publication_id, access_price_usd, draft_version)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+         ON CONFLICT (service_challenge_id) DO NOTHING`,
         [challenge.challengeId, clientReference, authenticatedUser.id, draft.authorId,
-          draftId, challenge.signalHash.toLowerCase(), draft.access, revisionSource?.previousPublicationId || null, draft.access_price_usd ?? revisionSource?.priceUsd ?? null],
+          draftId, challenge.signalHash.toLowerCase(), draft.access, revisionSource?.previousPublicationId || null, draft.access_price_usd ?? revisionSource?.priceUsd ?? null, draft.edit_version],
       )
       return NextResponse.json({
         success: true,
@@ -202,8 +203,8 @@ async function createPublishContext(req: NextRequest): Promise<NextResponse> {
 
     await client.query(
       `INSERT INTO world_id_publish_challenges
-        (id, "userId", "draftId", nonce, session_commitment, signal_text, signal_hash, publication, protocol_version, registry_address, expires_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'libro-v2', $10, to_timestamp($9))`,
+        (id, "userId", "draftId", nonce, session_commitment, signal_text, signal_hash, publication, protocol_version, registry_address, expires_at, draft_version, draft_access, draft_price)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'libro-v2', $10, to_timestamp($9), $11, $12, $13)`,
       [
         challengeId,
         authenticatedUser.id,
@@ -215,6 +216,7 @@ async function createPublishContext(req: NextRequest): Promise<NextResponse> {
         publication,
         rpContext.expires_at,
         publication.publication_registry,
+        draft.edit_version, draft.access, draft.access_price_usd,
       ]
     )
 

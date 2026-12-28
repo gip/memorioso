@@ -5,6 +5,12 @@ import { canonicalPublicationSignal, hashPublicationSignal, parseLibroPublicatio
 const vectors = JSON.parse(readFileSync(new URL('../fixtures/publication-v2-vectors.json', import.meta.url), 'utf8'))
 afterEach(() => vi.unstubAllEnvs())
 describe('Libro v2 commitments', () => {
+  it('keeps the published protocol examples aligned with all commitment vectors', () => {
+    const doc = readFileSync(new URL('../../skill/references/protocol.md', import.meta.url), 'utf8')
+    const examples = [...doc.matchAll(/```json\n([\s\S]*?)\n```/g)].map(match => parseLibroPublicationV3(JSON.parse(match[1])))
+    expect(examples.map(canonicalV2PublicationSignal)).toEqual(vectors.map((v: { signal: string }) => v.signal))
+  })
+
   it('matches shared Solidity golden vectors for original, v1 update and agent update', () => {
     for (const vector of vectors) {
       const publication = parseLibroPublicationV3(vector.publication)

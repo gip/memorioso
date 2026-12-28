@@ -7,6 +7,7 @@ import { isV2Publication, canonicalStringify, type JsonInput, extractReadableTex
 import { WORLD_ID_CREDENTIAL_LABELS, type WorldIdCredentialIdentifier } from '@/lib/world-id/constants'
 import {
   isLegacyPublication,
+  isImportedProof,
   isLibroAgentProof,
   isLibroRegisteredProof,
   isWorldIdV4Proof,
@@ -473,6 +474,20 @@ const FactRow = ({ fact }: { fact: Fact }) => {
   )
 }
 
+function buildImportView(proof: import('@/types').LibroImportedProof): ProofView {
+  const registration = proof.manifest.registration
+  return {
+    eyebrow: 'Imported proof',
+    headline: registration.authorship_class === 'agent' ? 'Human-authorized agent' : 'Signed by a human',
+    summary: 'Libro verified this publication against its original World Chain registration when it was imported.',
+    facts: [
+      { label: 'Registry', value: registration.registry_address, href: explorerLink(480, 'address', registration.registry_address) },
+      { label: 'Signal hash', value: registration.signal_hash, copy: true },
+      { label: 'Transaction', value: registration.transaction_hash, href: explorerLink(480, 'tx', registration.transaction_hash) },
+    ],
+  }
+}
+
 export const Proof = ({
   publication,
   proof,
@@ -487,6 +502,8 @@ export const Proof = ({
 }) => {
   const view = isLegacyPublication(publication)
     ? buildUnavailableView(publication)
+    : isImportedProof(proof)
+    ? buildImportView(proof)
     : isLibroAgentProof(proof)
     ? buildAgentView(publication, proof)
     : isLibroRegisteredProof(proof)

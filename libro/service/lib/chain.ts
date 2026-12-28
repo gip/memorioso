@@ -236,9 +236,9 @@ export async function verifyAgentRegistration(input: {
   registrationHash: Hex
   handleHash: Hex
   agentAddress: Address
-  registryAddress?: string
+  registryAddress: string
 }): Promise<boolean> {
-  const config = chainConfig(input.registryAddress ? registryProtocolVersion(input.registryAddress) || 'invalid' : 'libro-v2')
+  const config = chainConfig(registryProtocolVersion(input.registryAddress) || 'invalid')
   const outcomes = await Promise.all(config.rpcUrls.map(async (url) => {
     const client = createPublicClient({ chain: worldchain, transport: http(url, { timeout: 5_000, retryCount: 0 }) })
     try {

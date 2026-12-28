@@ -88,6 +88,7 @@ export async function deliverPendingEvents(limit = 25): Promise<{ attempted: num
       type: event.event_type,
       occurredAt: new Date(event.occurred_at).toISOString(),
       originClientId: event.origin_client_id,
+      destinationClientId: destination.clientId,
       aggregateId: event.aggregate_id,
       data: event.payload,
     })

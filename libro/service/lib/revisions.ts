@@ -1,4 +1,4 @@
-import { requireV2Registry, isV2Publication, registryProtocolVersion, readLibroRevisionStatus, normalizeUint256Hex, type LibroPublicationPayload, type LibroPublicationReference, type LibroRevisionInfo } from '@libro/core'
+import { publicationMetadataError, requireV2Registry, isV2Publication, registryProtocolVersion, readLibroRevisionStatus, normalizeUint256Hex, type LibroPublicationPayload, type LibroPublicationReference, type LibroRevisionInfo } from '@libro/core'
 import { pool, type DatabaseClient } from './db'
 import { ServiceError } from './errors'
 
@@ -10,6 +10,8 @@ export function publicationRegistration(row: Record<string, any>): LibroPublicat
   return { chain_id: 480, registry_address: address.toLowerCase(), signal_hash: normalizeUint256Hex(row.signal_hash, 'signal_hash') }
 }
 export async function validatePublicationRevision(publication: LibroPublicationPayload, authorId: string, agent = false, database: Pick<DatabaseClient, 'query'> = pool) {
+  const error = publicationMetadataError(publication.publication_title, publication.publication_subtitle)
+  if (error) throw new ServiceError('INVALID_PUBLICATION', error, 400)
   if (!isV2Publication(publication)) throw new ServiceError('PROTOCOL_RETIRED', 'New publications must use Libro v2', 400)
   let registry
   try {

@@ -206,10 +206,14 @@ export const getAuthors = cache(async (userId: string): Promise<Author[]> => {
   }
 })
 
+export const getProjectedPublication = cache(async (publicationId: string) => {
+  if (!await getLocalPolicy(publicationId)) return null
+  return getServicePublication(publicationId)
+})
+
 export const getPublication = cache(async (publicationId: string): Promise<PublicationRecord | null> => {
   if (libroServiceReadsEnabled()) {
-    if (!await getLocalPolicy(publicationId)) return null
-    const record = await getServicePublication(publicationId)
+    const record = await getProjectedPublication(publicationId)
     return record ? serviceRecordToPublication(record) : null
   }
   const client = await pool.connect()
@@ -267,8 +271,7 @@ export const getPublicationBySignalHash = cache(async (
 
 export const getProof = cache(async (publicationId: string): Promise<Proof | null> => {
   if (libroServiceReadsEnabled()) {
-    if (!await getLocalPolicy(publicationId)) return null
-    const record = await getServicePublication(publicationId)
+    const record = await getProjectedPublication(publicationId)
     return record ? serviceRecordProof(record) : null
   }
   const client = await pool.connect()

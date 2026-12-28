@@ -70,6 +70,7 @@ import { reconcileOwnedAuthorId } from '@/lib/authors'
 
 type DraftData = {
   id?: string
+  edit_version?: number
   status?: string
   title: string
   subtitle: string
@@ -208,6 +209,9 @@ export const Draft = ({ draftId, initialType, revisionSourceId, initialReview = 
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
   const [isDraftLocked, setIsDraftLocked] = useState(false)
+  const [recovery, setRecovery] = useState<{ service: true; challengeId: string } | {
+    registrationId: string; userOpHash?: string; transactionHash?: string
+  } | null>(null)
   const [pendingFinalize, setPendingFinalize] = useState<PendingFinalize | null>(null)
   const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const publishHostVerifyError = useRef<string | null>(null)
@@ -331,6 +335,7 @@ export const Draft = ({ draftId, initialType, revisionSourceId, initialReview = 
           return
         }
 
+        setRecovery(response.recovery ?? null)
         setIsDraftLocked(false)
         setDraft(revealed as unknown as DraftData)
         setOriginalDraft(revealed as unknown as DraftData)
@@ -491,21 +496,31 @@ export const Draft = ({ draftId, initialType, revisionSourceId, initialReview = 
     })
   }
 
-  const waitForExternalLibroPublication = async (draftId: string): Promise<void> => {
+  const waitForExternalLibroPublication = useCallback(async (draftId: string, challengeId: string, signal?: AbortSignal): Promise<void> => {
     for (let attempt = 0; attempt < 300; attempt += 1) {
-      const raw = await fetch(`/api/draft/${draftId}/publish/status`, { cache: 'no-store' })
+      const raw = await fetch(`/api/draft/${draftId}/publish/status?challengeId=${encodeURIComponent(challengeId)}`, { cache: 'no-store', signal })
       const response = await raw.json().catch(() => null)
+      if (signal?.aborted) return
+      if (signal && raw.ok && ['awaiting_signature', 'expired'].includes(response?.state)) {
+        setIsEditingDisabled(false)
+        setPublishStep(null)
+        setPublishStatus(null)
+        return
+      }
+      if (signal && response?.state === 'prepared' && response.signingUrl) {
+        setExternalSigningUrl(response.signingUrl)
+      }
       if (raw.ok && response?.state === 'finalized' && response.publicationId) {
         clearLocalDraft()
-        router.replace(`${publicationPath(draft?.publicationType || 'article', response.publicationId)}?signed=1`)
+        router.replace(`${publicationPath(response.publicationType || 'article', response.publicationId)}?signed=1`)
         return
       }
       if (response?.state === 'expired') throw new Error('Libro signing request expired before it was completed')
-      if (!raw.ok && raw.status !== 502) throw new Error(response?.message || 'Libro publication status failed')
+      if (!raw.ok && (raw.status !== 502 || (signal && attempt >= 2))) throw new Error(response?.message || 'Libro publication status failed')
       await new Promise((resolve) => setTimeout(resolve, 2000))
     }
     throw new Error('Libro signing is still pending. Reopen the draft to resume status checks.')
-  }
+  }, [router])
 
   const handlePublish = async () => {
     try {
@@ -533,6 +548,7 @@ export const Draft = ({ draftId, initialType, revisionSourceId, initialReview = 
         },
         body: JSON.stringify({
           draftId: publishDraftId,
+          draftVersion: saved?.edit_version,
           title: draft?.title ?? '',
           subtitle: draft?.subtitle ?? '',
           content: draft?.content ?? { html: '' },
@@ -547,7 +563,7 @@ export const Draft = ({ draftId, initialType, revisionSourceId, initialReview = 
           setExternalSigningUrl(response.externalSigningUrl)
           setPublishStep(1)
           setPublishStatus('Signing your publication…')
-          await waitForExternalLibroPublication(publishDraftId)
+          await waitForExternalLibroPublication(publishDraftId, response.challengeId)
           return
         }
         const nextPublishContext: PublishContext = {
@@ -619,6 +635,43 @@ export const Draft = ({ draftId, initialType, revisionSourceId, initialReview = 
     }
   }, [router, draft?.publicationType])
 
+  const walletPoll = useRef(pollUserOperationReceipt)
+  useEffect(() => { walletPoll.current = pollUserOperationReceipt }, [pollUserOperationReceipt])
+
+  const resumePublication = useCallback(async (signal: AbortSignal) => {
+    if (!draftId || !recovery) return
+    try {
+      setIsEditingDisabled(true)
+      setPublishStep(3)
+      setPublishStatus('Resuming publication…')
+      if ('service' in recovery) {
+        await waitForExternalLibroPublication(draftId, recovery.challengeId, signal)
+        return
+      }
+      const { registrationId, userOpHash } = recovery
+      const transactionHash = recovery.transactionHash ||
+        (userOpHash && (await walletPoll.current(userOpHash)).transactionHash)
+      if (!transactionHash) throw new Error('Waiting for a registration receipt.')
+      if (!signal.aborted) await completeFinalization({ draftId, payload: {
+        registrationId, transactionHash, userOpHash: userOpHash || undefined,
+        submissionMethod: userOpHash ? 'world_wallet' : 'memorioso_relayer',
+      } })
+    } catch (reason) {
+      if (signal.aborted) return
+      setError(reason instanceof Error ? reason.message : 'Could not resume publication')
+      setPublishStep(null)
+      setPublishStatus(null)
+      setIsEditingDisabled(false)
+    }
+  }, [draftId, recovery, waitForExternalLibroPublication, completeFinalization])
+
+  useEffect(() => {
+    if (!recovery || !draftId || loading) return
+    const controller = new AbortController()
+    void resumePublication(controller.signal)
+    return () => controller.abort()
+  }, [recovery, draftId, loading, resumePublication])
+
   const handleWorldIdResult = async (idkitResult: IDKitResultSession) => {
     if (!publishContext || !currentDraftId) {
       throw new Error('Publish challenge is missing')
@@ -668,6 +721,11 @@ export const Draft = ({ draftId, initialType, revisionSourceId, initialReview = 
         setPublishStatus('Waiting for approval from your World wallet')
         const walletResult = await sendLibroRegistrationTransaction(prepareResponse.transaction)
         userOpHash = walletResult.userOpHash
+        const submission = await fetch(`/api/draft/${currentDraftId}/publish/status`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ registrationId: prepareResponse.registrationId, userOpHash }),
+        })
+        if (!submission.ok) throw new Error('Could not save the wallet submission for recovery.')
 
         setPublishStep(3)
         setPublishStatus('Waiting for World wallet registration')

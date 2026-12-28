@@ -165,4 +165,10 @@ export type Author = {
     }
   }
 
-  export type Proof = LegacyProof | WorldIdProofV4 | LibroAgentProofV1
+  export type LibroImportedProof = {
+    proof_type: 'libro_chain_import'
+    manifest: import('@libro/core').LibroEmbedManifestV1
+    imported_at: string
+  }
+
+  export type Proof = LegacyProof | WorldIdProofV4 | LibroAgentProofV1 | LibroImportedProof

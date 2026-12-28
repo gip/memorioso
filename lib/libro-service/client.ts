@@ -1,5 +1,6 @@
 import { buildGatedTeaser } from '@/lib/access/teaser'
-import { createLibroMcpClient, LibroMcpError } from '@libro/core'
+import { isImportedProof } from '@/lib/publication-status'
+import { assertLibroManifestLocalIntegrity, createLibroMcpClient, isApprovedLibroRegistry, LibroMcpError } from '@libro/core'
 import { createHash } from 'node:crypto'
 import type { LibroPublicationRecord, LibroPublicationSummary } from '@libro/core'
 import type { PublicationInfo, PublicationRecord, Proof } from '@/types'
@@ -84,7 +85,15 @@ export function serviceRecordToPublication(value: LibroPublicationRecord): Publi
 }
 
 export function serviceRecordProof(value: LibroPublicationRecord): Proof {
-  return value.proof as Proof
+  const proof = value.proof as Proof
+  if (!isImportedProof(proof)) return proof
+  const manifest = assertLibroManifestLocalIntegrity({ ...proof.manifest, publication: value.signal })
+  const registration = manifest.registration
+  if (registration.signal_hash !== value.signalHash ||
+      !isApprovedLibroRegistry(registration.chain_id, registration.registry_address)) {
+    throw new LibroServiceUnavailableError('Imported proof does not match the registered publication')
+  }
+  return { ...proof, manifest }
 }
 
 export async function listServicePublications(input: {
@@ -133,7 +142,14 @@ export async function createServiceHumanPublication(input: {
 export async function getServiceHumanPublicationStatus(input: {
   userId: number
   challengeId: string
-}): Promise<{ state: string; signalHash: string; publicationId: string | null; transactionHash: string | null }> {
+}): Promise<{
+  state: string
+  signalHash: string
+  publicationId: string | null
+  transactionHash: string | null
+  signingUrl?: string
+  event?: import('./project-event').LibroEvent
+}> {
   return serviceUserRequest(input.userId, undefined, 'publication_status', { challengeId: input.challengeId })
 }
 

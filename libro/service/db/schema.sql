@@ -333,3 +333,8 @@ SELECT setval(pg_get_serial_sequence('libro_registry_handle_claims','id'),
   COALESCE(MAX(id), 1), COUNT(*) > 0) FROM libro_registry_handle_claims;
 ALTER TABLE libro_handle_claims ADD UNIQUE (identity_id),
   ADD CHECK (registry_address IS NULL);
+
+-- Historic signed payloads cannot be shortened during recovery or import.
+ALTER TABLE libro_publications ALTER COLUMN title TYPE TEXT, ALTER COLUMN subtitle TYPE TEXT;
+CREATE INDEX libro_service_events_publication ON libro_service_events(aggregate_id)
+  WHERE event_type = 'publication.finalized';

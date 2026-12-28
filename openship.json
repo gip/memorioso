@@ -883,6 +883,9 @@
       "path": "lib/db/migrations/026_revision_compatibility.sql"
     },
     {
+      "path": "lib/db/migrations/027_publication_recovery.sql"
+    },
+    {
       "path": "lib/db/objects.test.ts"
     },
     {
@@ -968,6 +971,9 @@
     },
     {
       "path": "lib/libro-service/oauth-state.ts"
+    },
+    {
+      "path": "lib/libro-service/project-event.ts"
     },
     {
       "path": "lib/libro-service/sponsored-transaction.test.ts"
@@ -1394,6 +1400,9 @@
     },
     {
       "path": "libro/service/db/migrations/006_revision_compatibility.sql"
+    },
+    {
+      "path": "libro/service/db/migrations/007_publication_recovery.sql"
     },
     {
       "path": "libro/service/db/schema.sql"

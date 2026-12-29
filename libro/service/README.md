@@ -262,6 +262,11 @@ from its original signed payload by the service, rather than claimed as independ
 number and latest status. Unknown hashes are never latest. A registered successor can precede content
 finalization: report it as pending, keeping the older exact-version URL available.
 
+For exact-version reads, `get_publication` accepts `includeRevision: false`. It returns the same
+signed publication and proof without the optional `revision` field or a chain lookup. The default
+still includes revision status. Memorioso caches the exact version with its local policy and
+loads the live status separately. Publish and revise operations still require fresh status.
+
 Public MCP tools `get_publication_versions` and `get_publication_revision_status` provide projections
 separately from signed payloads. Lists and counts default to latest finalized versions; `includeVersions`
 on lists and counts returns individual versions. A list returns the latest finalized ID in

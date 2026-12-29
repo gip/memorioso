@@ -119,6 +119,7 @@
     ".claude/**",
     ".env**",
     "libro/service/.env**",
+    "libro/chrome-extension/.env**",
     ".gstack/**",
     ".next/**",
     ".pnpm-store/**",
@@ -707,6 +708,9 @@
     },
     {
       "path": "components/SiteChrome/index.tsx"
+    },
+    {
+      "path": "components/TextListCard/PublicationLink.tsx"
     },
     {
       "path": "components/TextListCard/index.tsx"

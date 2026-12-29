@@ -7,8 +7,9 @@ import { RelativeTime } from '@/components/RelativeTime'
 import { publicationPath } from '@/lib/publication-kind'
 import { type PublicationInfo } from '@/types'
 
-export const PublicationCard = ({ publication }: { publication: PublicationInfo }) => (
+export const PublicationCard = ({ publication, eager }: { publication: PublicationInfo; eager?: boolean }) => (
   <TextListCard
+    prefetch={publication.access === 'public' ? (eager ? 'visible' : 'intent') : false}
     href={publicationPath(publication.publication_type, publication.id)}
     title={publication.publication_title}
     excerpt={publication.publication_excerpt}

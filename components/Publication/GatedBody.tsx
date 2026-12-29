@@ -1,3 +1,4 @@
+import { connection } from 'next/server'
 import { resolvePublicationAccess } from '@/lib/access/publication-access'
 import { buildGatedTeaser } from '@/lib/access/teaser'
 import { publicationContentPath } from '@/lib/publication-kind'
@@ -18,6 +19,8 @@ export const GatedBody = async ({
   kind: PublicationKind
   html: string
 }) => {
+  // Never prefetch the unlocked body, even with a signed-in session.
+  await connection()
   const decision = await resolvePublicationAccess(publicationId)
 
   if (decision.allowed) {

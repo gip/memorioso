@@ -540,6 +540,7 @@ export const Proof = ({
             <dd className="min-w-0 text-sm">
               <Link
                 href={publicationHref}
+                prefetch={true}
                 className={`line-clamp-2 font-normal text-blurple hover:underline ${publicationTitle ? '' : 'text-xs'}`}
               >
                 {title}
@@ -579,7 +580,7 @@ export const Proof = ({
       )}
 
       <div className="mt-10 flex justify-center">
-        <Link href={publicationHref} className="text-sm text-muted-foreground hover:text-blurple">
+        <Link href={publicationHref} prefetch={true} className="text-sm text-muted-foreground hover:text-blurple">
           Back to the publication
         </Link>
       </div>

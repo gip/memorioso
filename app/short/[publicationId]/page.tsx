@@ -6,6 +6,8 @@ import {
 } from '@/components/CanonicalPublicationPage'
 import { ShortSkeleton } from '@/components/Publication/ShortSkeleton'
 
+export const prefetch = 'partial'
+
 type Params = Promise<{ publicationId: string }>
 
 export const generateMetadata = async ({ params }: { params: Params }): Promise<Metadata> => {

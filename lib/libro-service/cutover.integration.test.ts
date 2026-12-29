@@ -8,15 +8,16 @@ const test = vi.hoisted(() => {
   const url = process.env.LIBRO_TEST_DATABASE_URL
   const schema = `p1_memorioso_${process.pid}`
   if (url) { const scoped = new URL(url); scoped.searchParams.set('options', `-c search_path=${schema},public`); process.env.DATABASE_URL = scoped.toString() }
-  return { url, schema, user: { id: 0, handle:'ada' }, service:vi.fn(), status:vi.fn(), challenge:vi.fn(), revision:vi.fn(), list:vi.fn(), record:vi.fn() }
+  return { url, schema, user: { id: 0, handle:'ada' }, service:vi.fn(), status:vi.fn(), challenge:vi.fn(), revision:vi.fn(), list:vi.fn(), record:vi.fn(), revisionStatus:vi.fn() }
 })
-vi.mock('next/cache', async original => ({ ...await original<object>(), revalidateTag: vi.fn() }))
+vi.mock('next/cache', async original => ({ ...await original<object>(), revalidateTag: vi.fn(), cacheTag: vi.fn(), cacheLife: vi.fn() }))
 vi.mock('@/lib/auth-user', () => ({ getAuthenticatedUser: async () => test.user }))
 vi.mock('@/lib/libro-service/token-store', () => ({ getLibroAccessToken: async () => 'oauth-token' }))
 vi.mock('@/lib/libro-service/client', async original => ({
   ...await original<object>(), listServicePublications: test.list,
   serviceUserRequest: test.service, getServiceHumanPublicationStatus: test.status,
   createServiceHumanPublication: test.challenge, getServicePublication: test.record,
+  getServicePublicationRevisionStatus: test.revisionStatus,
 }))
 vi.mock('@/lib/publication-revisions', () => ({ getRevisionSource: test.revision, PublicationRevisionError: class extends Error {} }))
 import { POST as claim } from '@/app/api/libro/handle-claim/route'
@@ -26,6 +27,7 @@ import { POST as saveDraft } from '@/app/api/draft/route'
 import { POST as publishContext } from '@/app/api/world-id/publish-context/route'
 import { cleanupFinishedPublishChallenges, getLockedDraftForPublish } from '@/lib/publish-validation'
 import { pool } from '@/lib/db'
+import { getCachedPublicationPage } from '@/lib/db/publication-cache'
 import { getLatestPublications } from '@/lib/db/objects'
 import { POST as createConnection } from '@/app/api/extension/auth/connect/route'
 import { GET as consentPage, POST as approveConnection } from '@/app/api/extension/auth/connect/[id]/route'
@@ -279,6 +281,30 @@ describe.skipIf(!test.url)('Memorioso cutover with Postgres',()=>{
       expect(test.record).toHaveBeenCalledTimes(1)
       test.record.mockResolvedValue({ ...record, revision: { ...record.revision, statusAvailable: false } })
       await expect(getRevisionSource('803')).rejects.toMatchObject({ status: 503 })
+    } finally { vi.unstubAllEnvs() }
+  })
+
+  it('requires a local policy and reads the signed body and proof together without live status', async () => {
+    vi.stubEnv('LIBRO_SERVICE_READS_ENABLED', '1')
+    try {
+      const { getPublicationVersionStatus } = await vi.importActual<typeof import('@/lib/publication-revisions')>('@/lib/publication-revisions')
+      const signal = { publication_title: 'Exact version' }
+      const proof = { proof_type: 'session' }
+      test.record.mockReset().mockResolvedValue({ signal, proof, version: 'libro-v2' })
+      expect(await getCachedPublicationPage('804')).toEqual({ publication: null, proof: null, access: null })
+      await expect(getPublicationVersionStatus('804')).rejects.toMatchObject({ status: 404 })
+      expect(test.revisionStatus).not.toHaveBeenCalled()
+      expect(test.record).not.toHaveBeenCalled()
+      await pool.query(`INSERT INTO publication_policies (publication_id,signal_hash,"authorId",access)
+        VALUES (804,$1,$2,'gated')`, ['0x' + '84'.repeat(32), authorId])
+      expect(await getCachedPublicationPage('804')).toEqual({
+        publication: { ...signal, version: 'libro-v2' }, proof, access: { access: 'gated', priceUsd: null },
+      })
+      expect(test.revisionStatus).not.toHaveBeenCalled()
+      test.revisionStatus.mockResolvedValue({ isLatest: false, statusAvailable: true, pending: true })
+      await expect(getPublicationVersionStatus('804')).resolves.toMatchObject({ isLatest: false, pending: true })
+      expect(test.revisionStatus).toHaveBeenCalledExactlyOnceWith('804')
+      expect(test.record).toHaveBeenCalledExactlyOnceWith('804', { includeRevision: false })
     } finally { vi.unstubAllEnvs() }
   })
 

@@ -145,6 +145,7 @@ export const AuthorPublications = ({ authorId, counts }: AuthorPublicationsProps
         {publications.map(publication => (
           <TextListCard
             key={publication.id}
+            prefetch={publication.access === 'public' ? 'intent' : false}
             href={publicationPath(publication.publication_type, publication.id)}
             title={publication.publication_title}
             excerpt={publication.publication_excerpt}

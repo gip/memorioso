@@ -1,3 +1,4 @@
+import { cache } from 'react'
 import { cacheLife, cacheTag } from 'next/cache'
 import {
   getAuthorPublicationCounts,
@@ -11,7 +12,7 @@ import {
 } from '@/lib/db/objects'
 import { type PublicationFeedKind } from '@/lib/publication-kind'
 import type { PublicationInfo } from '@/types'
-import { libroServiceReadsEnabled } from '@/lib/libro-service/client'
+import { getServicePublication, libroServiceReadsEnabled, serviceRecordProof, serviceRecordToPublication } from '@/lib/libro-service/client'
 
 export const publicationCacheTag = (publicationId: string) => `publication:${publicationId}`
 export const publicationHashCacheTag = (signalHash: string) =>
@@ -45,7 +46,8 @@ async function getSharedLatestPublications(limit: number, offset: number, type: 
   'use cache: remote'
 
   cacheTag(latestPublicationsCacheTag)
-  cacheLife('max')
+  // A webhook evicts the shared entry, but cannot flush an already open browser.
+  cacheLife({ stale: 30, revalidate: 86400 })
   return getLatestPublications(limit, offset, type)
 }
 
@@ -60,6 +62,33 @@ export async function getCachedPublicationsByAuthor(
   cacheTag(authorPublicationCountsCacheTag(authorId), latestPublicationsCacheTag)
   cacheLife('max')
   return getPublicationsByAuthor(authorId, limit, offset, type)
+}
+
+// Metadata, article and proof read one version. Separate 'use cache' boundaries
+// would each have their own React cache and repeat the same MCP request.
+export const getCachedPublicationPage = cache(async (publicationId: string) => {
+  if (libroServiceReadsEnabled()) return getSharedPublicationPage(publicationId)
+  const [publication, proof, access] = await Promise.all([
+    getCachedPublication(publicationId),
+    getCachedProof(publicationId),
+    getCachedPublicationAccess(publicationId),
+  ])
+  return { publication, proof, access }
+})
+
+async function getSharedPublicationPage(publicationId: string) {
+  'use cache: remote'
+
+  cacheTag(publicationCacheTag(publicationId))
+  const access = await getPublicationAccess(publicationId)
+  const record = access ? await getServicePublication(publicationId, { includeRevision: false }) : null
+  if (record) cacheLife('max')
+  else cacheLife('minutes')
+  return {
+    publication: record ? serviceRecordToPublication(record) : null,
+    proof: record ? serviceRecordProof(record) : null,
+    access,
+  }
 }
 
 export async function getCachedPublication(publicationId: string) {

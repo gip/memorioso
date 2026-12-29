@@ -89,7 +89,7 @@ const AuthorshipBadge = ({
   const className = 'inline-flex h-10 items-center gap-1.5 rounded-md bg-blurple/5 px-3 text-xs font-medium text-blurple'
   const content = <><MemMark size={16} />{authorshipLabel(isAgentAuthored)}</>
   return verifyHref
-    ? <Link href={verifyHref} className={`${className} transition-colors hover:bg-blurple/10`}>{content}</Link>
+    ? <Link href={verifyHref} prefetch={true} className={`${className} transition-colors hover:bg-blurple/10`}>{content}</Link>
     : <span className={className}>{content}</span>
 }
 
@@ -127,6 +127,7 @@ const PublicationVerification = ({
         {verifyHref && (
           <Link
             href={verifyHref}
+            prefetch={true}
             className="mt-1.5 inline-block text-xs font-medium text-blurple hover:underline"
           >
             View verification
@@ -157,6 +158,7 @@ const PublicationVerification = ({
     {verifyHref && (
       <Link
         href={verifyHref}
+        prefetch={true}
         className="mt-2 text-xs font-medium leading-relaxed text-muted-foreground underline decoration-border underline-offset-4 transition-colors hover:text-blurple"
       >
         View independent verification

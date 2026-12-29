@@ -4,6 +4,8 @@ import { Divider } from '@/components/Divider'
 import type { PublicationFeedKind } from '@/lib/publication-kind'
 import { Suspense } from 'react'
 
+export const prefetch = 'partial'
+
 export const metadata = { title: 'Browse articles · Memorioso' }
 
 const tabs: Array<{ label: string; type: PublicationFeedKind; href: string }> = [
@@ -13,6 +15,7 @@ const tabs: Array<{ label: string; type: PublicationFeedKind; href: string }> = 
 ]
 
 const LatestContent = async ({ searchParams }: { searchParams: Promise<{ type?: string }> }) => {
+  // Resolving the URL defers the feed until a request, including a per-link prefetch.
   const { type: requestedType } = await searchParams
   const type: PublicationFeedKind = requestedType === 'short' || requestedType === 'all'
     ? requestedType
@@ -29,6 +32,7 @@ const LatestContent = async ({ searchParams }: { searchParams: Promise<{ type?: 
           <Link
             key={tab.type}
             href={tab.href}
+            prefetch={true}
             aria-current={tab.type === type ? 'page' : undefined}
             className={`border-b-2 px-1 py-3 text-sm ${
               tab.type === type

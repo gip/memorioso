@@ -65,6 +65,7 @@ const QuietLink = ({
 }) => (
   <Link
     href={href}
+    prefetch={href === '/latest' ? true : null}
     aria-current={active ? 'page' : undefined}
     className={`py-1.5 text-sm transition-colors hover:text-foreground ${
       active ? 'font-medium text-foreground' : 'text-muted-foreground'

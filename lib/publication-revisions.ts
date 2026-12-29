@@ -1,7 +1,7 @@
 import { publicationMetadataError, readLibroRevisionStatus, normalizeUint256Hex, type LibroPublicationReference, type LibroRevisionInfo } from '@libro/core'
 import { pool } from '@/lib/db'
-import { getProjectedPublication, getPublication, getProof, mapPublicationRow } from '@/lib/db/objects'
-import { libroServiceReadsEnabled, serviceRecordProof, serviceRecordToPublication } from '@/lib/libro-service/client'
+import { getProjectedPublication, getPublication, getPublicationAccess, getProof, mapPublicationRow } from '@/lib/db/objects'
+import { getServicePublicationRevisionStatus, libroServiceReadsEnabled, serviceRecordProof, serviceRecordToPublication } from '@/lib/libro-service/client'
 import { getAuthenticatedUser } from '@/lib/auth-user'
 import { getPublicationKind } from '@/lib/publication-kind'
 import { buildLibroEmbedManifest } from '@/lib/libro/embed'
@@ -26,7 +26,9 @@ function checkedRevision(info?: LibroRevisionInfo | null) {
 
 export async function getPublicationVersionStatus(publicationId: string, database?: import('pg').PoolClient) {
   if (!database && libroServiceReadsEnabled()) {
-    return checkedRevision((await getProjectedPublication(publicationId))?.revision)
+    // The page already has the signed body. Only the family head needs a live check.
+    if (!await getPublicationAccess(publicationId)) throw new PublicationRevisionError('Publication not found', 404)
+    return checkedRevision(await getServicePublicationRevisionStatus(publicationId))
   }
   const local = database ? (await database.query('SELECT signal, version, proof FROM publications WHERE id = $1', [publicationId])).rows[0] : null
   const publication = database ? local ? mapPublicationRow(local) : null : await getPublication(publicationId)

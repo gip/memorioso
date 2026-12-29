@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   user: vi.fn(),
   query: vi.fn(),
 }))
+vi.mock('next/server', () => ({ connection: async () => {} }))
 vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }))
 vi.mock('@/lib/auth-user', () => ({ getAuthenticatedUser: mocks.user }))
 vi.mock('@/lib/db', () => ({ pool: { query: mocks.query } }))

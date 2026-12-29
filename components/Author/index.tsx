@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Check, Link2 } from 'lucide-react'
@@ -8,9 +9,12 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { type Author as AuthorType, type AuthorPublicationCounts } from '@/lib/db/objects'
-import { AgentRegistrationPanel } from './AgentRegistrationPanel'
 import { AuthorPublications } from '@/components/AuthorPublications'
 import { useWorldIdAuth } from '@/lib/world-id/client-auth'
+
+const AgentRegistrationPanel = dynamic(() =>
+  import('./AgentRegistrationPanel').then(module => module.AgentRegistrationPanel)
+)
 
 export const Author = ({ author, counts, redirect = null, self = false }: { author: AuthorType | null, counts: AuthorPublicationCounts, redirect?: string | null, self?: boolean }) => {
   const router = useRouter()
@@ -155,7 +159,7 @@ export const Author = ({ author, counts, redirect = null, self = false }: { auth
           </header>
         )}
         <AuthorPublications authorId={author.id} counts={counts} />
-        <AgentRegistrationPanel authorId={author.id} />
+        {status === 'authenticated' && <AgentRegistrationPanel authorId={author.id} />}
       </div>
     )
   }

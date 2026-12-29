@@ -4,7 +4,7 @@
 
 import { TextListCard } from '@/components/TextListCard'
 import { RelativeTime } from '@/components/RelativeTime'
-import { publicationPath } from '@/lib/publication-kind'
+import { publicationPath } from '@/lib/publication-path'
 import { type PublicationInfo } from '@/types'
 
 export const PublicationCard = ({ publication, eager }: { publication: PublicationInfo; eager?: boolean }) => (

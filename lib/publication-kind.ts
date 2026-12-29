@@ -8,7 +8,9 @@ import {
 } from '@libro/core'
 import type { PublicationContent, PublicationKind, PublicationRecord } from '@/types'
 import { PUBLICATION_SUBTITLE_MAX_LENGTH } from '@/lib/publication-limits'
+import { publicationPath } from './publication-path'
 
+export { publicationPath, publicationContentPath } from './publication-path'
 export const PUBLICATION_KINDS = ['short', 'article'] as const
 export type { PublicationKind }
 export type PublicationFeedKind = PublicationKind | 'all'
@@ -26,14 +28,6 @@ export function getPublicationKind(
   publication: Pick<PublicationRecord, 'publication_title'>
 ): PublicationKind {
   return publicationKindFromTitle(publication.publication_title)
-}
-
-export function publicationPath(kind: PublicationKind, publicationId: string | number): string {
-  return `/${kind}/${publicationId}`
-}
-
-export function publicationContentPath(publicationId: string | number): string {
-  return `/api/publications/${publicationId}/content`
 }
 
 export function publicationProofPath(kind: PublicationKind, publicationId: string | number): string {

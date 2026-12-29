@@ -1,7 +1,7 @@
 import { connection } from 'next/server'
 import { resolvePublicationAccess } from '@/lib/access/publication-access'
 import { buildGatedTeaser } from '@/lib/access/teaser'
-import { publicationContentPath } from '@/lib/publication-kind'
+import { publicationContentPath } from '@/lib/publication-path'
 import type { PublicationKind } from '@/types'
 import { ArticleProse, ShortProse } from './prose'
 import { UnlockDialog } from './UnlockDialog'

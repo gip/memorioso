@@ -4,8 +4,10 @@
 // page itself can stay a server component: sign-in state lives on the client,
 // and pulling it into the page would push the whole reading feed there with it.
 
-import { Feed } from '@/components/Feed'
+import dynamic from 'next/dynamic'
 import { useWorldIdAuth } from '@/lib/world-id/client-auth'
+
+const Feed = dynamic(() => import('@/components/Feed').then(module => module.Feed))
 
 export const HomeDrafts = () => {
   const { status } = useWorldIdAuth()

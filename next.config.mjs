@@ -5,6 +5,8 @@ checkVercelRegistries(process.env)
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   cacheComponents: true,
+  // Let a first-time reader paint the article without a stylesheet round trip.
+  experimental: { inlineCss: true },
   async headers() {
     return [
       {

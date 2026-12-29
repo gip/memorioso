@@ -1,3 +1,4 @@
+import { WorldWalletProvider } from '@/components/WorldWalletProvider'
 import { notFound } from 'next/navigation'
 import { BrowserFlow } from '@/components/Libro/BrowserFlow'
 import { IdentityClient } from '@/components/Libro/IdentityClient'
@@ -22,5 +23,9 @@ export default async function LibroFlowPage({ params, searchParams }: {
   for (const [key, value] of Object.entries(search)) {
     if (typeof value === 'string') query.set(key, value)
   }
-  return <BrowserFlow kind={kind} capability={capability} query={query.toString()} />
+  return (
+    <WorldWalletProvider>
+      <BrowserFlow kind={kind} capability={capability} query={query.toString()} />
+    </WorldWalletProvider>
+  )
 }

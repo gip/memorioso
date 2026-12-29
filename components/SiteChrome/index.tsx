@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { ArrowLeft, Menu } from 'lucide-react'
@@ -16,9 +17,12 @@ import {
 import { Footer } from '@/components/Footer'
 import { HomeActions, getPrimarySiteAction } from '@/components/HomeActions'
 import { MemMark } from '@/components/MemMark'
-import { YourDraftsMenuGroup } from '@/components/YourDraftsButton'
 import { isAuthRequiredPath } from '@/lib/auth-routes'
 import { useWorldIdAuth } from '@/lib/world-id/client-auth'
+
+const YourDraftsMenuGroup = dynamic(() =>
+  import('@/components/YourDraftsButton').then(module => module.YourDraftsMenuGroup)
+)
 
 const SiteChromeShell = ({ children }: { children: React.ReactNode }) => {
   const pathname = usePathname() || '/'

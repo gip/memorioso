@@ -10,6 +10,7 @@ import {
 import { useUserOperationReceipt } from '@worldcoin/minikit-react'
 import { createLibroPublicClient } from '@libro/core'
 import { submitPreparedSigning } from '@/lib/libro-service/wallet-submission'
+import { WorldWalletProvider } from '@/components/WorldWalletProvider'
 import { ClaimClient } from '@/components/Libro/ClaimClient'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -66,6 +67,14 @@ type TransactionResponse =
     }
 
 export function AgentRegistrationPanel({ authorId }: { authorId: string }) {
+  return (
+    <WorldWalletProvider>
+      <AgentRegistration authorId={authorId} />
+    </WorldWalletProvider>
+  )
+}
+
+function AgentRegistration({ authorId }: { authorId: string }) {
   const { status } = useWorldIdAuth()
   const [claim, setClaim] = useState<{ capability: string; signal: string } | null>(null)
   const [registrations, setRegistrations] = useState<AgentRegistrationRow[]>([])

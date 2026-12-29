@@ -6,11 +6,11 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
-import type { PublicationInfo } from '@/types'
+import type { PublicationInfo, PublicationKind } from '@/types'
 import { TextListCard } from '@/components/TextListCard'
 import { Skeleton } from '@/components/ui/skeleton'
 import { timeAgo } from '@/lib/time'
-import { publicationPath, type PublicationKind } from '@/lib/publication-kind'
+import { publicationPath } from '@/lib/publication-path'
 import type { AuthorPublicationCounts } from '@/lib/db/objects'
 
 type AuthorPublicationsProps = {

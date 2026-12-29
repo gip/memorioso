@@ -1,8 +1,6 @@
 // The first feed page renders on the server; later pages load on scroll.
 
 import { Suspense } from 'react'
-import { connection } from 'next/server'
-import { libroServiceReadsEnabled } from '@/lib/libro-service/client'
 import { getCachedLatestPublications } from '@/lib/db/publication-cache'
 import { type PublicationFeedKind } from '@/lib/publication-kind'
 import { FeedExhausted, PublicationCard } from './PublicationCard'
@@ -22,9 +20,6 @@ const LatestPublicationsContent = async ({
   type = 'article',
   showHeading = true,
 }: LatestPublicationsProps) => {
-  // Defer service reads until a request arrives, outside the cached query.
-  if (process.env.DATABASE_URL && libroServiceReadsEnabled()) await connection()
-
   // One extra row tells us whether another page exists without a count. A build
   // host with no database (preview builds) prerenders without
   // a feed instead of failing the build; the check stays outside the cached call
@@ -45,9 +40,10 @@ const LatestPublicationsContent = async ({
           Latest Articles
         </h2>
       )}
+      {/* Warm the leading cards without downloading a whole feed of article bodies. */}
       <div className="space-y-3 text-left">
-        {publications.map(publication => (
-          <PublicationCard key={publication.id} publication={publication} />
+        {publications.map((publication, index) => (
+          <PublicationCard key={publication.id} publication={publication} eager={index < 2} />
         ))}
       </div>
       {hasMore ? (

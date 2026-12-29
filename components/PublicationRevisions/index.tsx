@@ -1,5 +1,6 @@
 import { cache } from 'react'
 import Link from 'next/link'
+import { connection } from 'next/server'
 import { getAuthenticatedUser } from '@/lib/auth-user'
 import { pool } from '@/lib/db'
 import { getPublicationVersionStatus, getPublicationVersions, getPublicationRevision } from '@/lib/publication-revisions'
@@ -8,16 +9,25 @@ import { PublicationTimestamp } from '@/components/PublicationTimestamp'
 
 type RevisionProps = { publicationId: string; handle: string }
 
+async function isOwner(handle: string) {
+  const user = await getAuthenticatedUser()
+  if (!user) return false
+  const result = await pool.query('SELECT id FROM authors WHERE handle = $1 AND "userId" = $2', [handle, user.id])
+  return result.rows.length > 0
+}
+
 // Shared by the notice above an article and the history below it, so one render checks once.
 const loadRevisions = cache(async (publicationId: string, handle: string) => {
-  let info
-  let available = true
-  try { info = await getPublicationVersionStatus(publicationId) }
-  catch { available = false; info = await getPublicationRevision(publicationId) }
+  // Keep live chain checks and owner actions out of speculative page prefetches.
+  await connection()
+  const [{ info, available }, versions, owner] = await Promise.all([
+    getPublicationVersionStatus(publicationId)
+      .then(info => ({ info, available: true }))
+      .catch(async () => ({ info: await getPublicationRevision(publicationId), available: false })),
+    getPublicationVersions(publicationId),
+    isOwner(handle),
+  ])
   if (!info) return null
-  const versions = await getPublicationVersions(publicationId)
-  const [user] = await Promise.all([getAuthenticatedUser()])
-  const owner = user ? (await pool.query('SELECT id FROM authors WHERE handle = $1 AND "userId" = $2', [handle, user.id])).rows.length > 0 : false
   const current = versions.find(version => version.publicationId === publicationId)
   const latest = versions.find(version => version.publicationId === info.latestPublicationId)
   return { info, available, versions, owner, current, latest }

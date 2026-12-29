@@ -4,6 +4,7 @@
 
 import type { ReactNode } from 'react'
 import Link from 'next/link'
+import { PublicationLink } from './PublicationLink'
 import { MemMark } from '@/components/MemMark'
 import { VerifiedChip } from '@/components/VerifiedChip'
 
@@ -16,6 +17,7 @@ type TextListCardProps = {
   /** Trailing meta for signed items, e.g. "@caleb · 3 days ago" or "Caleb North · 2h ago". */
   metaText?: ReactNode
   href?: string
+  prefetch?: 'visible' | 'intent' | false
   onClick?: () => void
 }
 
@@ -62,11 +64,15 @@ export const TextListCard = (props: TextListCardProps) => {
     'block rounded-xl border bg-card px-4 py-3.5 shadow-sm transition hover:border-blurple/30 hover:shadow-md cursor-pointer'
 
   if (props.href) {
-    return (
-      <Link href={props.href} className={className}>
-        <CardBody {...props} />
-      </Link>
-    )
+    const body = <CardBody {...props} />
+    if (props.prefetch) {
+      return (
+        <PublicationLink href={props.href} className={className} eager={props.prefetch === 'visible'}>
+          {body}
+        </PublicationLink>
+      )
+    }
+    return <Link href={props.href} prefetch={props.prefetch} className={className}>{body}</Link>
   }
 
   return (

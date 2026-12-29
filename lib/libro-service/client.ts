@@ -2,7 +2,7 @@ import { buildGatedTeaser } from '@/lib/access/teaser'
 import { isImportedProof } from '@/lib/publication-status'
 import { assertLibroManifestLocalIntegrity, createLibroMcpClient, isApprovedLibroRegistry, LibroMcpError } from '@libro/core'
 import { createHash } from 'node:crypto'
-import type { LibroPublicationRecord, LibroPublicationSummary } from '@libro/core'
+import type { LibroPublicationRecord, LibroPublicationSummary, LibroRevisionInfo } from '@libro/core'
 import type { PublicationInfo, PublicationRecord, Proof } from '@/types'
 import type { PublicationFeedKind } from '@/lib/publication-kind'
 import { getLibroAccessToken } from './token-store'
@@ -72,8 +72,8 @@ async function recordRequest(name: string, args: Record<string, unknown>): Promi
   }
 }
 
-export function getServicePublication(id: string): Promise<LibroPublicationRecord | null> {
-  return recordRequest('get_publication', { publicationId: id })
+export function getServicePublication(id: string, options?: { includeRevision: boolean }): Promise<LibroPublicationRecord | null> {
+  return recordRequest('get_publication', { publicationId: id, ...options })
 }
 
 export function getServicePublicationBySignal(signalHash: string): Promise<LibroPublicationRecord | null> {
@@ -156,6 +156,10 @@ export async function getServiceHumanPublicationStatus(input: {
 export async function serviceUserRequest<T>(userId: number, scope: string | undefined, name: string, args: Record<string, unknown> = {}): Promise<T> {
   const token = await getLibroAccessToken(userId, scope)
   return toolRequest<T>(name, args, `Bearer ${token}`)
+}
+
+export function getServicePublicationRevisionStatus(publicationId: string): Promise<LibroRevisionInfo> {
+  return toolRequest('get_publication_revision_status', { publicationId })
 }
 
 export function getServicePublicationVersions(publicationId: string): Promise<{ versions: Array<{ publicationId: string; revisionNumber: number; publicationDate: string; publicationType: 'article' | 'short'; authorshipClass: 'human' | 'agent' }> }> {

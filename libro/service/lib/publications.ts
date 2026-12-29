@@ -15,9 +15,9 @@ export function publicationExcerpt(html: string): string {
   return text.length > EXCERPT_MAX ? `${text.slice(0, EXCERPT_MAX - 1).trimEnd()}…` : text
 }
 
-async function record(row: Record<string, unknown>): Promise<LibroPublicationRecord> {
+async function record(row: Record<string, unknown>, includeRevision = true): Promise<LibroPublicationRecord> {
   return {
-    revision: await revisionInfo(row, true),
+    ...(includeRevision ? { revision: await revisionInfo(row, true) } : {}),
     id: String(row.id),
     authorId: String(row.author_id),
     identityId: row.identity_id == null ? null : String(row.identity_id),
@@ -51,9 +51,9 @@ function summary(row: Record<string, unknown>): LibroPublicationSummary {
   }
 }
 
-export async function getPublication(id: string): Promise<LibroPublicationRecord | null> {
+export async function getPublication(id: string, includeRevision = true): Promise<LibroPublicationRecord | null> {
   const result = await pool.query('SELECT * FROM libro_publications WHERE id = $1', [id])
-  return result.rows[0] ? record(result.rows[0]) : null
+  return result.rows[0] ? record(result.rows[0], includeRevision) : null
 }
 
 export async function getPublicationBySignal(signalHash: string): Promise<LibroPublicationRecord | null> {

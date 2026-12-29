@@ -3,6 +3,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({ query: vi.fn(), read: vi.fn() }))
 vi.mock('./db', () => ({ pool: { query: mocks.query } }))
 vi.mock('@libro/core', async original => ({ ...await original<object>(), readLibroRevisionStatus: mocks.read }))
+import { getPublication } from './publications'
 import { persistRevisionProjection, validatePublicationRevision, publicationRevisionStatus, revisionInfo } from './revisions'
 const vector = JSON.parse(readFileSync(new URL('../../core/fixtures/publication-v2-vectors.json', import.meta.url), 'utf8'))[1]
 const publication = vector.publication
@@ -17,6 +18,19 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllEnvs())
 describe('publication revision authority and recovery', () => {
+  it('serves the same signed version without a head or chain lookup when requested', async () => {
+    const row = { ...predecessor, created_at: predecessor.date, modified_at: predecessor.date, version: 'libro-v2' }
+    mocks.query.mockResolvedValue({ rows: [row] })
+    const exact = await getPublication('1', false)
+    expect(exact).toMatchObject({ signal: publication, proof: row.proof })
+    expect(exact).not.toHaveProperty('revision')
+    expect(mocks.query).toHaveBeenCalledTimes(1)
+    expect(mocks.read).not.toHaveBeenCalled()
+    const live = await getPublication('1')
+    expect(live).toEqual({ ...exact, revision: expect.objectContaining({ statusAvailable: true }) })
+    expect(mocks.read).toHaveBeenCalledTimes(1)
+  })
+
   it('preserves the original date and validates a v1 predecessor', async () => {
     await validatePublicationRevision(publication,'author')
     expect(mocks.read).toHaveBeenCalledWith(publication.previous_publication, process.env.LIBRO_RPC_URL)

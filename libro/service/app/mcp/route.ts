@@ -194,10 +194,13 @@ function createHandler() {
 
     server.registerTool('get_publication', {
       description: 'Get a canonical Libro publication, including its complete signed body and proof.',
-      inputSchema: z.object({ publicationId: z.string().min(1) }),
-    }, async ({ publicationId }) => {
+      inputSchema: z.object({
+        publicationId: z.string().min(1),
+        includeRevision: z.boolean().optional().describe('Set false to omit the live revision lookup for an exact version.'),
+      }),
+    }, async ({ publicationId, includeRevision }) => {
       try {
-        const publication = await getPublication(publicationId)
+        const publication = await getPublication(publicationId, includeRevision)
         return publication ? text(publication) : text({ error: { code: 'NOT_FOUND', message: 'Publication not found', retryable: false } }, true)
       } catch (error) {
         return toolError(error)

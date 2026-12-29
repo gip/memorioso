@@ -132,7 +132,7 @@ const SiteChromeShell = ({ children }: { children: React.ReactNode }) => {
                 </>
               )}
               <DropdownMenuItem asChild>
-                <Link href="/latest">Browse articles</Link>
+                <Link href="/latest" prefetch={true}>Browse articles</Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <Link href="/how-it-works">How it works</Link>

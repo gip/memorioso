@@ -4,7 +4,7 @@ import { connection } from 'next/server'
 import { getAuthenticatedUser } from '@/lib/auth-user'
 import { pool } from '@/lib/db'
 import { getPublicationVersionStatus, getPublicationVersions, getPublicationRevision } from '@/lib/publication-revisions'
-import { publicationPath } from '@/lib/publication-kind'
+import { publicationPath } from '@/lib/publication-path'
 import { PublicationTimestamp } from '@/components/PublicationTimestamp'
 
 type RevisionProps = { publicationId: string; handle: string }

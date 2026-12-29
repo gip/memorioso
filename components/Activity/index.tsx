@@ -12,7 +12,7 @@ import { DeleteDraftDialog } from '@/components/DeleteDraftDialog'
 import { TextListCard } from '@/components/TextListCard'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { publicationPath } from '@/lib/publication-kind'
+import { publicationPath } from '@/lib/publication-path'
 import { timeAgo } from '@/lib/time'
 import type { PublicationInfo } from '@/types'
 

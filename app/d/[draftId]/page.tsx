@@ -1,3 +1,4 @@
+import { WorldWalletProvider } from '@/components/WorldWalletProvider'
 import { Draft } from '@/components/Draft'
 import { isPublicationKind } from '@/lib/publication-kind'
 import { Suspense } from 'react'
@@ -15,7 +16,11 @@ const DraftContent = async ({ params, searchParams }: {
   const { type, revise, sign } = await searchParams
   const initialType = isPublicationKind(type) ? type : null
 
-  return <Draft draftId={draftIdParam} initialType={initialType} revisionSourceId={revise} initialReview={sign === '1'} />
+  return (
+    <WorldWalletProvider>
+      <Draft draftId={draftIdParam} initialType={initialType} revisionSourceId={revise} initialReview={sign === '1'} />
+    </WorldWalletProvider>
+  )
 }
 
 const Page = ({ params, searchParams }: {

@@ -734,6 +734,9 @@
       "path": "components/WorldIdSessionWidget.tsx"
     },
     {
+      "path": "components/WorldWalletProvider.tsx"
+    },
+    {
       "path": "components/YourDraftsButton/index.tsx"
     },
     {
@@ -1110,6 +1113,9 @@
     },
     {
       "path": "lib/publication-limits.ts"
+    },
+    {
+      "path": "lib/publication-path.ts"
     },
     {
       "path": "lib/publication-revisions.ts"

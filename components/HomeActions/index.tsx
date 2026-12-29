@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
@@ -22,8 +23,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { MemMark } from '@/components/MemMark'
-import { YourDraftsButton } from '@/components/YourDraftsButton'
 import { useWorldIdAuth } from '@/lib/world-id/client-auth'
+
+const YourDraftsButton = dynamic(() =>
+  import('@/components/YourDraftsButton').then(module => module.YourDraftsButton)
+)
 
 export type PrimarySiteAction = {
   href: string

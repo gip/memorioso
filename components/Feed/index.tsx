@@ -36,7 +36,7 @@ export const Feed = () => {
         const raw = await fetch('/api/drafts');
         const response = await raw.json();
         if (response.success && !cancelled) {
-          const drafts = await revealDraftRows(response.drafts.slice(0, 5), draftKey, user?.id ?? null)
+          const drafts = await revealDraftRows(response.drafts.slice(0, 2), draftKey, user?.id ?? null)
           if (cancelled) return
           setFeedItems(drafts.map((draft) => ({
             ...draft,
@@ -93,7 +93,7 @@ export const Feed = () => {
               type="button"
               variant="ghost"
               size="icon"
-              className="absolute right-0 top-4 z-10 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+              className="absolute right-0 top-5 z-10 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
               onClick={() => setDraftToDelete(item)}
               disabled={deletingDraftId === item.id}
             >
@@ -129,7 +129,7 @@ export const Feed = () => {
           Your Drafts
         </h2>
         <Link href="/activity" className="text-xs text-blurple hover:underline">
-          View activity
+          View all
         </Link>
       </div>
       {feedError && !draftToDelete && (

@@ -16,7 +16,7 @@ export const VerifiedChip = ({ label = HUMAN_LABEL }: { label?: string }) => {
   const isLegacy = label === LEGACY_LABEL
   const short = SHORT_LABEL[label]
   return (
-    <span className={`inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium ${isLegacy ? 'text-muted-foreground' : 'text-blurple'}`}>
+    <span className={`inline-flex items-center gap-1 whitespace-nowrap font-medium ${isLegacy ? 'text-muted-foreground' : 'text-blurple'}`}>
       <MemMark size={14} className={isLegacy ? 'text-muted-foreground/60' : undefined} />
       {short ? (
         <>

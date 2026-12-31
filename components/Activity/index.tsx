@@ -213,7 +213,7 @@ export const Activity = () => {
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="absolute right-0 top-4 z-10 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                  className="absolute right-0 top-5 z-10 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                   onClick={() => setDraftToDelete(draft)}
                   disabled={deletingDraftId === draft.id}
                 >
@@ -282,22 +282,22 @@ export const Activity = () => {
           </div>
         )}
 
-        {hasMorePublications && <div ref={sentinelRef} aria-hidden className="h-px" />}
+        {hasMorePublications && <div ref={sentinelRef} aria-hidden className="h-px [overflow-anchor:none]" />}
         {publicationsLoaded && isLoadingPublications && (
-          <div className="flex justify-center py-6 text-muted-foreground">
+          <div className="flex justify-center py-6 text-muted-foreground [overflow-anchor:none]">
             <Loader2 className="h-4 w-4 animate-spin" />
             <span className="sr-only">Loading more published work</span>
           </div>
         )}
         {publicationsLoaded && hasMorePublications && !isLoadingPublications && (
-          <div className="flex justify-center py-6">
-            <button
+          <div className="flex justify-center py-6 [overflow-anchor:none]">
+            <Button
               type="button"
               onClick={loadMorePublications}
-              className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+              variant="outline"
             >
               Show more
-            </button>
+            </Button>
           </div>
         )}
         {publicationsLoaded && !hasMorePublications && publications.length > 0 && (

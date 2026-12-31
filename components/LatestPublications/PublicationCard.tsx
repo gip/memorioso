@@ -17,7 +17,7 @@ export const PublicationCard = ({ publication, eager }: { publication: Publicati
     authorshipLabel={publication.authorship_label}
     metaText={
       <>
-        {publication.author_name_libro} · <RelativeTime date={publication.publication_date} />
+        <span className="font-medium text-foreground">{publication.author_name_libro}</span> · <RelativeTime date={publication.publication_date} />
       </>
     }
   />

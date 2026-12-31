@@ -4,7 +4,8 @@ import { cn } from '@/lib/utils'
 const linkClass = 'transition-colors hover:text-foreground hover:underline'
 
 export const Footer = ({ className }: { className?: string }) => (
-  <footer className={cn('mb-8 mt-auto', className)}>
+  // Below a feed on small screens: anchoring to it would scroll past newly loaded rows.
+  <footer className={cn('mb-8 mt-auto [overflow-anchor:none]', className)}>
     <div className="border-t pt-4 text-center text-xs text-muted-foreground lg:px-3 lg:text-left">
       <p>
         Memorioso is currently in the{' '}

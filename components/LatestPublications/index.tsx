@@ -36,7 +36,7 @@ const LatestPublicationsContent = async ({
   return (
     <div className={className}>
       {showHeading && (
-        <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+        <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-foreground">
           Latest Articles
         </h2>
       )}

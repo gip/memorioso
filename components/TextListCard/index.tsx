@@ -26,7 +26,7 @@ const CardBody = ({ title, excerpt, subtitle, signed = true, metaText, authorshi
   return (
     <>
       {hasTitle ? (
-        <div className="spectral line-clamp-2 text-pretty break-words text-heading font-semibold text-foreground">
+        <div className="spectral line-clamp-2 text-pretty break-words text-heading font-semibold text-foreground decoration-1 underline-offset-4 group-hover:underline">
           {title}
         </div>
       ) : (
@@ -35,9 +35,9 @@ const CardBody = ({ title, excerpt, subtitle, signed = true, metaText, authorshi
         </div>
       )}
       {summary && (
-        <div className="mt-1 line-clamp-2 break-words text-sm leading-relaxed text-muted-foreground">{summary}</div>
+        <div className="mt-2 line-clamp-2 break-words text-base leading-relaxed text-muted-foreground">{summary}</div>
       )}
-      <div className="mt-2.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
+      <div className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm text-muted-foreground">
         {signed ? (
           <>
             {metaText && (
@@ -60,9 +60,9 @@ const CardBody = ({ title, excerpt, subtitle, signed = true, metaText, authorshi
 }
 
 // The hairline stays on the text column while the hover surface reaches past it.
-const ROW_CLASS = 'border-b py-1'
+const ROW_CLASS = 'border-b border-input py-1'
 const SURFACE_CLASS =
-  '-mx-3 block cursor-pointer rounded-lg px-3 py-4 transition-colors duration-150 hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+  'group -mx-3 block cursor-pointer rounded-lg px-3 py-5 transition-colors duration-150 hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 const CardSurface = (props: TextListCardProps) => {
   const body = <CardBody {...props} />

@@ -8,6 +8,7 @@ const row = (access: 'public' | 'gated') => ({
   id: '42',
   access,
   proof_type: 'session',
+  version: '2',
   author_id_libro: 'author-1',
   publication_date: '2026-08-18T00:00:00.000Z',
   author_name_libro: 'Ada',
@@ -47,6 +48,11 @@ describe('mapPublicationInfoRow', () => {
       proof_type: 'human_authorized_agent_signature',
     })
     expect(info.authorship_label).toBe('Human-authorized agent')
+  })
+
+  it('does not present a legacy publication as signed by a human', () => {
+    const info = mapPublicationInfoRow({ ...row('public'), proof_type: null, version: '1' })
+    expect(info.authorship_label).toBe('Legacy signature')
   })
 
   // The feed query selects only the head of the body, so the mapper has to cope with a

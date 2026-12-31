@@ -7,6 +7,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { type PublicationInfo } from '@/types'
 import { type PublicationFeedKind } from '@/lib/publication-kind'
 import { FeedExhausted, PublicationCard } from './PublicationCard'
@@ -94,30 +95,30 @@ export const LatestPublicationsLoadMore = ({ pageSize, type, initialOffset }: Lo
   return (
     <>
       {publications.length > 0 && (
-        <div className="mt-3 space-y-3 text-left">
+        <div className="text-left">
           {publications.map(publication => (
             <PublicationCard key={publication.id} publication={publication} />
           ))}
         </div>
       )}
-      {hasMore && <div ref={sentinelRef} aria-hidden className="h-px" />}
+      {hasMore && <div ref={sentinelRef} aria-hidden className="h-px [overflow-anchor:none]" />}
       {isLoading && (
-        <div className="flex justify-center py-6 text-muted-foreground">
+        <div className="flex justify-center py-6 text-muted-foreground [overflow-anchor:none]">
           <Loader2 className="h-4 w-4 animate-spin" />
           <span className="sr-only">Loading more publications</span>
         </div>
       )}
       {/* Keeps a click path to the rest when the list is too short to scroll. */}
       {hasMore && !isLoading && (
-        <div className="flex flex-col items-center gap-2 py-6">
+        <div className="flex flex-col items-center gap-2 py-6 [overflow-anchor:none]">
           {failed && <p role="alert" className="text-sm text-destructive">Could not load more publications.</p>}
-          <button
+          <Button
             type="button"
             onClick={loadMore}
-            className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+            variant="outline"
           >
             {failed ? 'Try again' : 'Show more'}
-          </button>
+          </Button>
         </div>
       )}
       {!hasMore && <FeedExhausted />}

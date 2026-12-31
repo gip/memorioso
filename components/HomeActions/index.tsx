@@ -71,7 +71,7 @@ const QuietLink = ({
     href={href}
     prefetch={href === '/latest' ? true : null}
     aria-current={active ? 'page' : undefined}
-    className={`py-1.5 text-sm transition-colors hover:text-foreground ${
+    className={`rounded-md px-3 py-1.5 text-sm transition-colors hover:bg-accent hover:text-foreground ${
       active ? 'font-medium text-foreground' : 'text-muted-foreground'
     }`}
   >
@@ -115,7 +115,7 @@ export const HomeActions = ({ className }: { className?: string }) => {
 
   return (
     <div className={className}>
-      <Link href="/" className="mb-7 flex items-center justify-center gap-2.5">
+      <Link href="/" className="mb-7 flex items-center gap-2.5">
         <MemMark size={32} />
         <span className="text-2xl font-bold">Memorioso</span>
       </Link>
@@ -124,10 +124,10 @@ export const HomeActions = ({ className }: { className?: string }) => {
         {primaryAction.icon === 'write' ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="justify-start px-3">
+              <Button className="justify-start px-3">
                 <PenLine className="h-4 w-4" />
                 Start writing
-                <ChevronDown className="ml-auto h-3.5 w-3.5 text-muted-foreground" />
+                <ChevronDown className="ml-auto h-3.5 w-3.5 opacity-70" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-52 p-1.5">
@@ -167,7 +167,7 @@ export const HomeActions = ({ className }: { className?: string }) => {
         {isAuthenticated ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="min-w-0 justify-start px-3">
+              <Button variant="ghost" className="min-w-0 justify-start px-3">
                 <UserRound className="h-4 w-4 shrink-0" />
                 <span className="truncate">{user?.handle ? `@${user.handle}` : 'Account'}</span>
                 <ChevronDown className="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground" />
@@ -187,7 +187,7 @@ export const HomeActions = ({ className }: { className?: string }) => {
             </DropdownMenuContent>
           </DropdownMenu>
         ) : (
-          <Button variant="outline" className="justify-start px-3" onClick={handleSignIn}>
+          <Button variant="ghost" className="justify-start px-3" onClick={handleSignIn}>
             <LogIn className="h-4 w-4" />
             Sign in with World ID
           </Button>
@@ -211,6 +211,9 @@ export const HomeActions = ({ className }: { className?: string }) => {
         </QuietLink>
         <QuietLink href="/how-it-works" active={pathname === '/how-it-works'}>
           How it works
+        </QuietLink>
+        <QuietLink href="/libro" active={pathname === '/libro'}>
+          Libro protocol
         </QuietLink>
       </nav>
     </div>

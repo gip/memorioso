@@ -455,6 +455,12 @@
       "path": "app/libro/[...flow]/page.tsx"
     },
     {
+      "path": "app/libro/page.test.tsx"
+    },
+    {
+      "path": "app/libro/page.tsx"
+    },
+    {
       "path": "app/not-found.tsx"
     },
     {
@@ -545,7 +551,7 @@
       "path": "components/DeleteDraftDialog/index.tsx"
     },
     {
-      "path": "components/Divider/index.tsx"
+      "path": "components/Draft/EditorSkeleton.tsx"
     },
     {
       "path": "components/Draft/index.test.tsx"
@@ -632,6 +638,9 @@
       "path": "components/PageHeader/index.tsx"
     },
     {
+      "path": "components/PageSkeleton/index.tsx"
+    },
+    {
       "path": "components/Profile/index.tsx"
     },
     {
@@ -713,7 +722,16 @@
       "path": "components/TextListCard/PublicationLink.tsx"
     },
     {
+      "path": "components/TextListCard/Skeleton.tsx"
+    },
+    {
       "path": "components/TextListCard/index.tsx"
+    },
+    {
+      "path": "components/ThemeToggle/index.test.tsx"
+    },
+    {
+      "path": "components/ThemeToggle/index.tsx"
     },
     {
       "path": "components/VerifiedChip/index.tsx"
@@ -989,6 +1007,9 @@
       "path": "lib/libro-service/cutover.ts"
     },
     {
+      "path": "lib/libro-service/feed-label.test.ts"
+    },
+    {
       "path": "lib/libro-service/oauth-metadata.test.ts"
     },
     {
@@ -1128,6 +1149,9 @@
     },
     {
       "path": "lib/publish-validation.ts"
+    },
+    {
+      "path": "lib/theme.ts"
     },
     {
       "path": "lib/time.test.ts"

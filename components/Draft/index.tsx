@@ -23,7 +23,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog'
 import { ArrowRight, FileText, MessageSquareText, MoreVertical, Trash2, Check, Loader2 } from 'lucide-react'
-import { FeedItem } from '@/components/FeedItem'
+import { EditorSkeleton } from './EditorSkeleton'
 import {
   CredentialRequest,
   type IDKitResultSession,
@@ -152,7 +152,7 @@ const PublishProgress = ({ step, status }: { step: number; status: string | null
               <span
                 className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs ${
                   done
-                    ? 'bg-blurple text-white'
+                    ? 'bg-blurple text-blurple-foreground'
                     : active
                     ? 'bg-primary text-primary-foreground'
                     : 'bg-muted text-muted-foreground'
@@ -946,7 +946,7 @@ const DraftEditor = ({ draftId, initialType, revisionSourceId, initialReview = f
     }
   }, [initialReview, loading, draft?.authorId, areAuthorsLoaded])
   if (status === 'loading' || loading || !isLocalRestored) {
-    return <FeedItem item={null} />
+    return <EditorSkeleton />
   }
 
   if (revisionSourceId && !draftId && !draft?.previousPublicationId) {
@@ -966,7 +966,7 @@ const DraftEditor = ({ draftId, initialType, revisionSourceId, initialReview = f
   if (!revisionSourceId && !draftId && !hasChosenType && !readLocalDraft()) {
     return (
       <div className="mx-auto max-w-xl py-8 text-center sm:py-16">
-        <h1 className="spectral text-2xl font-semibold sm:text-3xl">What are you publishing?</h1>
+        <h1 className="spectral text-title font-semibold">What are you publishing?</h1>
         <p className="mt-2 text-sm text-muted-foreground sm:mt-3 sm:text-base">Choose a format before you begin.</p>
         <div className="mt-5 grid gap-2.5 sm:mt-8 sm:grid-cols-2 sm:gap-3">
           {(['short', 'article'] as const).map((kind) => (
@@ -1074,6 +1074,7 @@ const DraftEditor = ({ draftId, initialType, revisionSourceId, initialReview = f
             </Button>
           ) : (
             <Button
+              variant="blurple"
               onClick={() => setIsConfirmOpen(true)}
               disabled={!canPublish || isEditingDisabled || isPollingRegistration}
               className="h-9 px-3 text-xs sm:h-10 sm:px-4 sm:text-sm"

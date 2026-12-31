@@ -10,8 +10,8 @@ import { LOCKED_DRAFT_TITLE, revealDraftRows } from '@/lib/draft-crypto/rows'
 import { useWorldIdAuth } from '@/lib/world-id/client-auth'
 import { DeleteDraftDialog } from '@/components/DeleteDraftDialog'
 import { TextListCard } from '@/components/TextListCard'
+import { TextListSkeleton } from '@/components/TextListCard/Skeleton'
 import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
 import { publicationPath } from '@/lib/publication-path'
 import { timeAgo } from '@/lib/time'
 import type { PublicationInfo } from '@/types'
@@ -166,14 +166,14 @@ export const Activity = () => {
   return (
     <main className="w-full min-w-0 py-8">
       <div className="mb-8">
-        <h1 className="spectral text-3xl font-semibold">Your activity</h1>
+        <h1 className="spectral text-title font-semibold">Your activity</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           Continue your drafts or revisit work you have published.
         </p>
       </div>
 
       <section aria-labelledby="activity-drafts-heading">
-        <div className="mb-3 flex items-center justify-between gap-4">
+        <div className="mb-1 flex items-center justify-between gap-4">
           <h2
             id="activity-drafts-heading"
             className="text-sm font-semibold uppercase tracking-wide text-muted-foreground"
@@ -192,10 +192,7 @@ export const Activity = () => {
         )}
 
         {!draftsLoaded && (
-          <div className="space-y-3">
-            <Skeleton className="h-[86px] w-full rounded-xl" />
-            <Skeleton className="h-[86px] w-full rounded-xl" />
-          </div>
+          <TextListSkeleton label="Loading drafts" />
         )}
 
         {draftsLoaded && drafts.length === 0 && (
@@ -205,18 +202,18 @@ export const Activity = () => {
         )}
 
         {draftsLoaded && drafts.length > 0 && (
-          <div className="space-y-3">
+          <div>
             {drafts.map(draft => (
               <div
                 key={draft.id}
-                className="relative [&>a]:pr-14"
+                className="relative [&_a]:pr-14"
               >
                 <FeedItem item={draft} />
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="absolute right-2 top-2 z-10 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  className="absolute right-0 top-5 z-10 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                   onClick={() => setDraftToDelete(draft)}
                   disabled={deletingDraftId === draft.id}
                 >
@@ -251,7 +248,7 @@ export const Activity = () => {
       <section aria-labelledby="activity-publications-heading" className="mt-10">
         <h2
           id="activity-publications-heading"
-          className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground"
+          className="mb-1 text-sm font-semibold uppercase tracking-wide text-muted-foreground"
         >
           Published work
         </h2>
@@ -262,7 +259,7 @@ export const Activity = () => {
           </p>
         )}
 
-        <div className="space-y-3 text-left">
+        <div className="text-left">
           {publications.map(publication => (
             <TextListCard
               key={publication.id}
@@ -275,10 +272,7 @@ export const Activity = () => {
             />
           ))}
           {!publicationsLoaded && (
-            <>
-              <Skeleton className="h-[86px] w-full rounded-xl" />
-              <Skeleton className="h-[86px] w-full rounded-xl" />
-            </>
+            <TextListSkeleton label="Loading published work" />
           )}
         </div>
 
@@ -288,22 +282,22 @@ export const Activity = () => {
           </div>
         )}
 
-        {hasMorePublications && <div ref={sentinelRef} aria-hidden className="h-px" />}
+        {hasMorePublications && <div ref={sentinelRef} aria-hidden className="h-px [overflow-anchor:none]" />}
         {publicationsLoaded && isLoadingPublications && (
-          <div className="flex justify-center py-6 text-muted-foreground">
+          <div className="flex justify-center py-6 text-muted-foreground [overflow-anchor:none]">
             <Loader2 className="h-4 w-4 animate-spin" />
             <span className="sr-only">Loading more published work</span>
           </div>
         )}
         {publicationsLoaded && hasMorePublications && !isLoadingPublications && (
-          <div className="flex justify-center py-6">
-            <button
+          <div className="flex justify-center py-6 [overflow-anchor:none]">
+            <Button
               type="button"
               onClick={loadMorePublications}
-              className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+              variant="outline"
             >
               Show more
-            </button>
+            </Button>
           </div>
         )}
         {publicationsLoaded && !hasMorePublications && publications.length > 0 && (

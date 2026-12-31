@@ -32,7 +32,7 @@ import {
 import './editor.css'
 import type { Author } from '@/lib/db/objects'
 import { PUBLICATION_SUBTITLE_MAX_LENGTH } from '@/lib/publication-limits'
-import { ARTICLE_PROSE_CLASS } from '@/components/Publication/prose-class'
+import { ARTICLE_PROSE_CLASS, READING_MEASURE_CLASS } from '@/components/Publication/prose-class'
 import { all, createLowlight } from 'lowlight'
 
 const lowlight = createLowlight(all)
@@ -239,7 +239,7 @@ export default function Editor({
         <div
           role="toolbar"
           aria-label="Formatting"
-          className="-mx-4 mb-6 overflow-x-auto border-y bg-muted/30 px-1 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:rounded-lg sm:border sm:px-2"
+          className="sticky top-[7rem] z-10 -mx-4 mb-6 overflow-x-auto border-b bg-background/95 px-1 py-1 backdrop-blur [scrollbar-width:none] sm:top-[7.25rem] lg:top-[3.75rem] lg:mx-0 lg:px-2 [&::-webkit-scrollbar]:hidden"
         >
         <div className="mx-auto flex w-max items-center sm:gap-1">
           <DropdownMenu>
@@ -318,7 +318,7 @@ export default function Editor({
         </DialogContent>
       </Dialog>
 
-      <div>
+      <div className={READING_MEASURE_CLASS}>
         <textarea
           value={title}
           onChange={(e) => {

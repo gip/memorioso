@@ -27,7 +27,7 @@ export const ErrorState = ({
         </div>
       )}
 
-      <h1 className="spectral text-pretty text-3xl font-semibold leading-tight tracking-tight text-foreground sm:text-4xl">
+      <h1 className="spectral text-pretty text-title font-semibold text-foreground">
         This page didn’t load.
       </h1>
       <p className="mx-auto mt-5 max-w-lg text-pretty text-[17px] leading-relaxed text-muted-foreground">

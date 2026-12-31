@@ -1,6 +1,7 @@
 import { WorldWalletProvider } from '@/components/WorldWalletProvider'
 import { Draft } from '@/components/Draft'
 import { isPublicationKind } from '@/lib/publication-kind'
+import { EditorSkeleton } from '@/components/Draft/EditorSkeleton'
 import { Suspense } from 'react'
 
 export const metadata = { title: 'Write · Memorioso' }
@@ -27,7 +28,7 @@ const Page = ({ params, searchParams }: {
   params: Promise<{ draftId: string }>
   searchParams: Promise<{ type?: string; revise?: string; sign?: string }>
 }) => (
-  <Suspense fallback={<div>Loading...</div>}>
+  <Suspense fallback={<EditorSkeleton />}>
     <DraftContent params={params} searchParams={searchParams} />
   </Suspense>
 )

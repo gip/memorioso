@@ -6,9 +6,10 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import type { PublicationInfo, PublicationKind } from '@/types'
 import { TextListCard } from '@/components/TextListCard'
-import { Skeleton } from '@/components/ui/skeleton'
+import { TextListSkeleton } from '@/components/TextListCard/Skeleton'
 import { timeAgo } from '@/lib/time'
 import { publicationPath } from '@/lib/publication-path'
 import type { AuthorPublicationCounts } from '@/lib/db/objects'
@@ -121,7 +122,7 @@ export const AuthorPublications = ({ authorId, counts }: AuthorPublicationsProps
   }, [activeTab, failed, hasMore, isArmed, loadMore, publications.length])
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-1">
       <div className="flex items-center gap-1 border-b" role="tablist">
         {TABS.map(tab => (
           <button
@@ -130,7 +131,7 @@ export const AuthorPublications = ({ authorId, counts }: AuthorPublicationsProps
             role="tab"
             aria-selected={activeTab === tab.kind}
             onClick={() => setActiveTab(tab.kind)}
-            className={`border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
+            className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
               activeTab === tab.kind
                 ? 'border-blurple text-foreground'
                 : 'border-transparent text-muted-foreground hover:text-foreground'
@@ -141,7 +142,7 @@ export const AuthorPublications = ({ authorId, counts }: AuthorPublicationsProps
         ))}
       </div>
 
-      <div className="space-y-3 text-left">
+      <div className="text-left">
         {publications.map(publication => (
           <TextListCard
             key={publication.id}
@@ -155,10 +156,7 @@ export const AuthorPublications = ({ authorId, counts }: AuthorPublicationsProps
           />
         ))}
         {!loaded && (
-          <>
-            <Skeleton className="h-[86px] w-full rounded-xl" />
-            <Skeleton className="h-[86px] w-full rounded-xl" />
-          </>
+          <TextListSkeleton label="Loading publications" />
         )}
         {loaded && !failed && publications.length === 0 && (
           <p className="py-8 text-center text-sm text-muted-foreground">
@@ -167,23 +165,23 @@ export const AuthorPublications = ({ authorId, counts }: AuthorPublicationsProps
         )}
       </div>
 
-      {hasMore && <div ref={sentinelRef} aria-hidden className="h-px" />}
+      {hasMore && <div ref={sentinelRef} aria-hidden className="h-px [overflow-anchor:none]" />}
       {loaded && isLoading && (
-        <div className="flex justify-center py-6 text-muted-foreground">
+        <div className="flex justify-center py-6 text-muted-foreground [overflow-anchor:none]">
           <Loader2 className="h-4 w-4 animate-spin" />
           <span className="sr-only">Loading more publications</span>
         </div>
       )}
       {loaded && hasMore && !isLoading && (
-        <div className="flex flex-col items-center gap-2 py-6">
+        <div className="flex flex-col items-center gap-2 py-6 [overflow-anchor:none]">
           {failed && <p role="alert" className="text-sm text-destructive">Could not load these publications.</p>}
-          <button
+          <Button
             type="button"
             onClick={() => loadMore(activeTab)}
-            className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+            variant="outline"
           >
             {failed ? 'Try again' : 'Show more'}
-          </button>
+          </Button>
         </div>
       )}
     </div>

@@ -36,12 +36,12 @@ const LatestPublicationsContent = async ({
   return (
     <div className={className}>
       {showHeading && (
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+        <h2 className="mb-1 text-sm font-semibold uppercase tracking-wide text-foreground">
           Latest Articles
         </h2>
       )}
       {/* Warm the leading cards without downloading a whole feed of article bodies. */}
-      <div className="space-y-3 text-left">
+      <div className="text-left">
         {publications.map((publication, index) => (
           <PublicationCard key={publication.id} publication={publication} eager={index < 2} />
         ))}

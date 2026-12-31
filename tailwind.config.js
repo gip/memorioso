@@ -9,6 +9,7 @@ module.exports = {
   	extend: {
 		// Beyond Tailwind's xs / sm / base / lg, these are the only text sizes in the app.
 		fontSize: {
+			heading: ['1.375rem', { lineHeight: '1.3', letterSpacing: '-0.01em' }],
 			title: ['1.875rem', { lineHeight: '1.2', letterSpacing: '-0.015em' }],
 			display: ['clamp(1.875rem, 6vw, 2.75rem)', { lineHeight: '1.1', letterSpacing: '-0.02em' }],
 			reading: ['1.1875rem', { lineHeight: '1.72' }],
@@ -20,7 +21,10 @@ module.exports = {
   			sm: 'calc(var(--radius) - 4px)'
   		},
   		colors: {
-			blurple: 'rgb(var(--blurple) / <alpha-value>)',
+			blurple: {
+				DEFAULT: 'rgb(var(--blurple) / <alpha-value>)',
+				foreground: 'rgb(var(--blurple-foreground) / <alpha-value>)'
+			},
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',
   			card: {

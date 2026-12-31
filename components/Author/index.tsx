@@ -131,7 +131,7 @@ export const Author = ({ author, counts, redirect = null, self = false }: { auth
         ) : (
           <header className="space-y-4 border-b pb-8 text-center">
             <div className="space-y-1">
-              <h1 className="text-3xl font-semibold tracking-tight">{author.name}</h1>
+              <h1 className="spectral break-words text-title font-semibold">{author.name}</h1>
               <p className="text-sm text-blurple">@{author.handle}</p>
             </div>
             {author.bio && (

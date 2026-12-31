@@ -3,6 +3,7 @@ import { cache } from 'react'
 import { Author, PublicationAccess, PublicationRecord, PublicationSignal, Proof, PublicationInfo } from '@/types'
 import { extractReadableText } from '@libro/core'
 import { buildGatedTeaser } from '@/lib/access/teaser'
+import { isLegacyPublication } from '@/lib/publication-status'
 import {
   publicationKindFromTitle,
   type PublicationFeedKind,
@@ -44,6 +45,7 @@ const PUBLICATION_INFO_COLUMNS = `
          id,
          access,
          proof->>'proof_type' AS proof_type,
+         version,
          "authorId"::text AS author_id_libro,
          signal->>'author_name_libro' AS author_name_libro,
          signal->>'publication_date' AS publication_date,
@@ -55,6 +57,7 @@ type PublicationInfoRow = {
   id: string
   access: PublicationAccess
   proof_type: string | null
+  version: string
   author_id_libro: string | null
   author_name_libro: string | null
   publication_date: string | null
@@ -97,9 +100,11 @@ export function mapPublicationInfoRow(row: PublicationInfoRow): PublicationInfo 
       ? buildGatedTeaser(html)
       : extractReadableText(html),
     access,
-    authorship_label: row.proof_type === 'human_authorized_agent_signature'
-      ? 'Human-authorized agent'
-      : 'Signed by a human',
+    authorship_label: isLegacyPublication(row)
+      ? 'Legacy signature'
+      : row.proof_type === 'human_authorized_agent_signature'
+        ? 'Human-authorized agent'
+        : 'Signed by a human',
     publication_type: publicationKindFromTitle(row.publication_title),
   }
 }

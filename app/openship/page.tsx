@@ -168,7 +168,7 @@ const Page = () => (
   <main className="py-6 sm:py-10 lg:py-12">
     <div className="max-w-2xl">
       <p className="text-xs font-medium uppercase tracking-[0.16em] text-blurple">OpenShip</p>
-      <h1 className="spectral mt-2 text-3xl font-semibold leading-tight sm:text-4xl">
+      <h1 className="spectral mt-2 text-title font-semibold">
         This site ships its own source.
       </h1>
 

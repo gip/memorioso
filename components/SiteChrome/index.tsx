@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Footer } from '@/components/Footer'
 import { HomeActions, getPrimarySiteAction } from '@/components/HomeActions'
+import { ThemeMenuGroup } from '@/components/ThemeToggle'
 import { MemMark } from '@/components/MemMark'
 import { isAuthRequiredPath } from '@/lib/auth-routes'
 import { useWorldIdAuth } from '@/lib/world-id/client-auth'
@@ -103,7 +104,7 @@ const SiteChromeShell = ({ children }: { children: React.ReactNode }) => {
             )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="icon" className="h-10 w-10 rounded-full">
+                <Button variant="ghost" size="icon" className="-mr-2 h-10 w-10 rounded-full">
                   <Menu className="h-5 w-5" />
                   <span className="sr-only">Menu</span>
                 </Button>
@@ -141,6 +142,9 @@ const SiteChromeShell = ({ children }: { children: React.ReactNode }) => {
               <DropdownMenuItem asChild>
                 <Link href="/how-it-works">How it works</Link>
               </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="/libro">Libro protocol</Link>
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
 
               {!isAuthenticated ? (
@@ -163,6 +167,8 @@ const SiteChromeShell = ({ children }: { children: React.ReactNode }) => {
                   </DropdownMenuItem>
                 </>
               )}
+              <DropdownMenuSeparator />
+              <ThemeMenuGroup />
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

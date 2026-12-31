@@ -5,6 +5,7 @@ import './globals.css'
 import { Providers } from './providers'
 import { SiteChrome } from '@/components/SiteChrome'
 import { Analytics } from '@vercel/analytics/next'
+import { THEME_SCRIPT } from '@/lib/theme'
 
 const inter = Inter({ subsets: ['latin'] })
 const spectral = Spectral({
@@ -55,7 +56,11 @@ export default function RootLayout({
 }>) {
 
   return (
-    <html lang="en" className={spectral.variable}>
+    // The theme script adds its class to <html> before React hydrates.
+    <html lang="en" className={spectral.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className={inter.className}>
         <Providers>
           {/* Rendering children in both branches streams two copies of every article. */}

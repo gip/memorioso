@@ -3,7 +3,7 @@ export const metadata = { title: 'Privacy Policy · Memorioso' }
 const PrivacyPage = () => {
     return (
         <main className="py-12">
-            <h1 className="text-3xl font-bold mb-8">Privacy Policy</h1>
+            <h1 className="spectral text-title font-semibold mb-8">Privacy Policy</h1>
   
         <section className="space-y-6">
           <div>

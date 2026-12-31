@@ -28,17 +28,36 @@ import { ShareButtons } from './ShareButtons'
 import { FreshPublicationNotice } from './FreshPublicationNotice'
 import { getPublicationKind } from '@/lib/publication-kind'
 import { ArticleProse, ShortProse } from './prose'
+import { READING_MEASURE_CLASS } from './prose-class'
 import { Suspense, type ReactNode } from 'react'
 
+type Authorship = 'human' | 'agent' | 'legacy'
+
+const AUTHORSHIP_LABEL: Record<Authorship, string> = {
+  human: 'Signed by a human',
+  agent: 'Human-authorized agent',
+  // Its proof can no longer be checked, so it must not wear the live seal.
+  legacy: 'Legacy signature',
+}
+
 const AuthorshipMark = ({
-  isAgentAuthored,
+  authorship,
   size,
   sealId,
 }: {
-  isAgentAuthored: boolean
+  authorship: Authorship
   size: number
   sealId: string
-}) => isAgentAuthored ? (
+}) => authorship === 'legacy' ? (
+  <div
+    aria-label="Legacy signature"
+    className="flex shrink-0 items-center justify-center rounded-full border border-dashed border-muted-foreground/40"
+    role="img"
+    style={{ width: size, height: size }}
+  >
+    <MemMark size={size * 0.46} className="text-muted-foreground/60" />
+  </div>
+) : authorship === 'agent' ? (
   <div
     aria-label="Human-authorized agent publication"
     className="flex shrink-0 items-center justify-center rounded-full border border-blurple/20 bg-[radial-gradient(circle_at_center,rgb(var(--blurple)/0.08),transparent_68%)]"
@@ -70,31 +89,29 @@ const PublicationByline = ({
       @{authorHandle}
     </Link>
     <span>{revisionNumber > 1 ? ' · Updated ' : ' on '}</span>
-    <PublicationTimestamp date={publicationDate} style="short" />
+    <PublicationTimestamp date={publicationDate} style="date" />
     {revisionNumber > 1 && <span> · Version {revisionNumber}</span>}
   </p>
 )
 
-const authorshipLabel = (isAgentAuthored: boolean) =>
-  isAgentAuthored ? 'Human-authorized agent' : 'Signed by a human'
-
 // Stands in for the verification card under the title wherever the right pane is hidden.
 const AuthorshipBadge = ({
-  isAgentAuthored,
+  authorship,
   verifyHref,
 }: {
-  isAgentAuthored: boolean
+  authorship: Authorship
   verifyHref?: string
 }) => {
-  const className = 'inline-flex h-10 items-center gap-1.5 rounded-md bg-blurple/5 px-3 text-xs font-medium text-blurple'
-  const content = <><MemMark size={16} />{authorshipLabel(isAgentAuthored)}</>
+  const className = `inline-flex h-10 items-center gap-1.5 rounded-md px-3 text-xs font-medium ${
+    authorship === 'legacy' ? 'bg-muted text-muted-foreground' : 'bg-blurple/5 text-blurple'}`
+  const content = <><MemMark size={16} className="" />{AUTHORSHIP_LABEL[authorship]}</>
   return verifyHref
     ? <Link href={verifyHref} prefetch={true} className={`${className} transition-colors hover:bg-blurple/10`}>{content}</Link>
     : <span className={className}>{content}</span>
 }
 
 const PublicationVerification = ({
-  isAgentAuthored,
+  authorship,
   verifyHref,
   embedSnippet,
   textSnippet,
@@ -102,7 +119,7 @@ const PublicationVerification = ({
   compact = false,
   atEnd = false,
 }: {
-  isAgentAuthored: boolean
+  authorship: Authorship
   verifyHref?: string
   embedSnippet: string | null
   textSnippet: string | null
@@ -113,12 +130,12 @@ const PublicationVerification = ({
 }) => compact ? (
   <section
     aria-label="Publication verification"
-    className={`${atEnd ? 'mt-10' : 'mb-7'} rounded-xl border border-border bg-muted/50 p-3 sm:p-4 xl:hidden`}
+    className={`${atEnd ? 'mt-10' : 'mb-7'} publication-verification rounded-xl border border-border bg-muted/50 p-3 sm:p-4 xl:hidden`}
   >
     <div className="flex items-center gap-3.5">
-      <AuthorshipMark isAgentAuthored={isAgentAuthored} sealId="publication-seal-mobile" size={72} />
+      <AuthorshipMark authorship={authorship} sealId="publication-seal-mobile" size={72} />
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold text-foreground">{authorshipLabel(isAgentAuthored)}</p>
+        <p className="text-sm font-semibold text-foreground">{AUTHORSHIP_LABEL[authorship]}</p>
         {!atEnd && (
           <Suspense fallback={null}>
             <FreshPublicationNotice className="mt-0.5 text-xs text-muted-foreground" />
@@ -145,11 +162,11 @@ const PublicationVerification = ({
 ) : (
   <aside
     aria-label="Publication verification"
-    className="flex w-full max-w-[14rem] flex-col items-center py-8 text-center"
+    className="publication-verification flex w-full max-w-[14rem] flex-col items-center py-8 text-center"
   >
-    <AuthorshipMark isAgentAuthored={isAgentAuthored} sealId="publication-seal-desktop" size={112} />
+    <AuthorshipMark authorship={authorship} sealId="publication-seal-desktop" size={112} />
     <p className="mt-4 text-sm font-semibold text-foreground">
-      {authorshipLabel(isAgentAuthored)}
+      {AUTHORSHIP_LABEL[authorship]}
     </p>
     <ShareButtons textSnippet={shareTextSnippet} className="mt-3 justify-center" />
     <Suspense fallback={null}>
@@ -202,6 +219,7 @@ export const Publication = ({
   const verifyHref = !isLegacy ? proofLink : undefined
   const isAgentAuthored = isLibroAgentProof(proof) ||
     (isImportedProof(proof) && proof.manifest.registration.authorship_class === 'agent')
+  const authorship: Authorship = isLegacy ? 'legacy' : isAgentAuthored ? 'agent' : 'human'
   const authorHref = `/@${publication.author_handle_libro}`
   const publicationKind = getPublicationKind(publication)
   const revisionNumber = isV2Publication(publication) ? publication.revision_number : 1
@@ -228,7 +246,7 @@ export const Publication = ({
       <>
         <RightPanePortal>
           <PublicationVerification
-            isAgentAuthored={isAgentAuthored}
+            authorship={authorship}
             verifyHref={verifyHref}
             embedSnippet={embedSnippet}
             textSnippet={textSnippet}
@@ -239,7 +257,7 @@ export const Publication = ({
         <article className="pb-16 pt-5 sm:pb-20 sm:pt-10 xl:pt-16">
           {noticeSlot}
           <PublicationVerification
-            isAgentAuthored={isAgentAuthored}
+            authorship={authorship}
             verifyHref={verifyHref}
             embedSnippet={embedSnippet}
             textSnippet={textSnippet}
@@ -278,7 +296,7 @@ export const Publication = ({
     <>
       <RightPanePortal>
         <PublicationVerification
-          isAgentAuthored={isAgentAuthored}
+          authorship={authorship}
           verifyHref={verifyHref}
           embedSnippet={embedSnippet}
           textSnippet={textSnippet}
@@ -309,50 +327,51 @@ export const Publication = ({
             revisionNumber={revisionNumber}
             className="mt-6 text-center"
           />
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2 xl:hidden">
-            <AuthorshipBadge isAgentAuthored={isAgentAuthored} verifyHref={verifyHref} />
-            <ShareButtons textSnippet={null} />
+          <div className="mt-4 flex justify-center xl:hidden">
+            <AuthorshipBadge authorship={authorship} verifyHref={verifyHref} />
           </div>
           <Suspense fallback={null}>
             <FreshPublicationNotice className="mt-3 text-xs text-muted-foreground xl:hidden" />
           </Suspense>
         </header>
 
-        {isLegacy && (
-          <div className="mt-8 rounded-lg border border-border bg-muted/50 px-4 py-3 text-sm text-foreground">
-            {LEGACY_VERIFICATION_UNAVAILABLE_MESSAGE}
+        <div className={READING_MEASURE_CLASS}>
+          {isLegacy && (
+            <div className="mt-8 rounded-lg border border-border bg-muted/50 px-4 py-3 text-sm text-foreground">
+              {LEGACY_VERIFICATION_UNAVAILABLE_MESSAGE}
+            </div>
+          )}
+
+          <div className="my-7 h-px bg-border sm:my-9" />
+
+          <div>
+            {publicationBody}
           </div>
-        )}
 
-        <div className="my-7 h-px bg-border sm:my-9" />
+          {embedManifest && manifestId && (
+            <script
+              id={manifestId}
+              type="application/libro+json"
+              dangerouslySetInnerHTML={{ __html: serializeManifestForHtml(embedManifest) }}
+            />
+          )}
 
-        <div>
-          {publicationBody}
-        </div>
+          <div className="mt-10 flex justify-center">
+            <MemMark size={26} />
+          </div>
 
-        {embedManifest && manifestId && (
-          <script
-            id={manifestId}
-            type="application/libro+json"
-            dangerouslySetInnerHTML={{ __html: serializeManifestForHtml(embedManifest) }}
+          {historySlot}
+
+          <PublicationVerification
+            authorship={authorship}
+            verifyHref={verifyHref}
+            embedSnippet={embedSnippet}
+            textSnippet={textSnippet}
+            shareTextSnippet={shareTextSnippet}
+            compact
+            atEnd
           />
-        )}
-
-        <div className="mt-10 flex justify-center">
-          <MemMark size={26} />
         </div>
-
-        {historySlot}
-
-        <PublicationVerification
-          isAgentAuthored={isAgentAuthored}
-          verifyHref={verifyHref}
-          embedSnippet={embedSnippet}
-          textSnippet={textSnippet}
-          shareTextSnippet={shareTextSnippet}
-          compact
-          atEnd
-        />
       </article>
     </>
   )

@@ -36,7 +36,7 @@ export const Feed = () => {
         const raw = await fetch('/api/drafts');
         const response = await raw.json();
         if (response.success && !cancelled) {
-          const drafts = await revealDraftRows(response.drafts.slice(0, 5), draftKey, user?.id ?? null)
+          const drafts = await revealDraftRows(response.drafts.slice(0, 2), draftKey, user?.id ?? null)
           if (cancelled) return
           setFeedItems(drafts.map((draft) => ({
             ...draft,
@@ -84,16 +84,16 @@ export const Feed = () => {
   )
 
   const FeedContent = () => (
-    <div className="space-y-3">
+    <div>
       {feedItems && feedItems.length > 0 ? (
         feedItems.map((item) => (
-          <div key={item.id} className="relative [&>a]:pr-14">
+          <div key={item.id} className="relative [&_a]:pr-14">
             <FeedItem item={item} />
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              className="absolute right-2 top-2 z-10 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              className="absolute right-0 top-5 z-10 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
               onClick={() => setDraftToDelete(item)}
               disabled={deletingDraftId === item.id}
             >
@@ -115,7 +115,7 @@ export const Feed = () => {
   )
 
   const FeedLoading = () => (
-    <div className="space-y-3">
+    <div>
       <FeedItem item={null} />
       <FeedItem item={null} />
     </div>
@@ -124,12 +124,12 @@ export const Feed = () => {
   // Width and section spacing come from the surrounding page container.
   return (
     <div>
-      <div className="mb-3 flex items-baseline justify-between gap-4">
+      <div className="mb-1 flex items-baseline justify-between gap-4">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
           Your Drafts
         </h2>
         <Link href="/activity" className="text-xs text-blurple hover:underline">
-          View activity
+          View all
         </Link>
       </div>
       {feedError && !draftToDelete && (

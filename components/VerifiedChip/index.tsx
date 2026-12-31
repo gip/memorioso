@@ -1,24 +1,18 @@
-// The subtle "Signed by a human" marker — used inline in bylines and feed cards.
+// The one authorship marker on a feed card.
 
-import Link from 'next/link'
 import { MemMark } from '@/components/MemMark'
 
-type VerifiedChipProps = {
-  verifyHref?: string
-  label?: string
-}
+const HUMAN_LABEL = 'Signed by a human'
 
-export const VerifiedChip = ({ verifyHref, label = 'Signed by a human' }: VerifiedChipProps) => (
-  <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-blurple">
-    <MemMark size={15} />
-    {label}
-    {verifyHref && (
+export const VerifiedChip = ({ label = HUMAN_LABEL }: { label?: string }) => (
+  <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-blurple">
+    <MemMark size={14} />
+    {/* Direct human work is the common case, so it reads short; agent work keeps its full label. */}
+    {label === HUMAN_LABEL ? (
       <>
-        <span className="text-muted-foreground">·</span>
-        <Link href={verifyHref} className="underline hover:no-underline">
-          verify
-        </Link>
+        <span aria-hidden>Human</span>
+        <span className="sr-only">{label}</span>
       </>
-    )}
+    ) : label}
   </span>
 )

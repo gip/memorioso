@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import { PageSkeleton } from '@/components/PageSkeleton'
 import { Suspense } from 'react'
 
 import { Activity } from '@/components/Activity'
@@ -15,7 +16,7 @@ async function ActivityContent() {
 
 export default function ActivityPage() {
   return (
-    <Suspense fallback={<div>Loading...</div>}>
+    <Suspense fallback={<PageSkeleton />}>
       <ActivityContent />
     </Suspense>
   )

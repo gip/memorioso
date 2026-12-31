@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import { PageSkeleton } from '@/components/PageSkeleton'
 import { Suspense } from 'react'
 import { Author } from '@/components/Author'
 import { getAuthenticatedUser } from '@/lib/auth-user'
@@ -48,7 +49,7 @@ async function AuthorContent({ params }: { params: Params }) {
 
 export default function Page({ params }: { params: Params }) {
   return (
-    <Suspense fallback={<div>Loading...</div>}>
+    <Suspense fallback={<PageSkeleton centered />}>
       <AuthorContent params={params} />
     </Suspense>
   )

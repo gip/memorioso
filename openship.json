@@ -545,7 +545,7 @@
       "path": "components/DeleteDraftDialog/index.tsx"
     },
     {
-      "path": "components/Divider/index.tsx"
+      "path": "components/Draft/EditorSkeleton.tsx"
     },
     {
       "path": "components/Draft/index.test.tsx"
@@ -632,6 +632,9 @@
       "path": "components/PageHeader/index.tsx"
     },
     {
+      "path": "components/PageSkeleton/index.tsx"
+    },
+    {
       "path": "components/Profile/index.tsx"
     },
     {
@@ -711,6 +714,9 @@
     },
     {
       "path": "components/TextListCard/PublicationLink.tsx"
+    },
+    {
+      "path": "components/TextListCard/Skeleton.tsx"
     },
     {
       "path": "components/TextListCard/index.tsx"

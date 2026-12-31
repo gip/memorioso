@@ -94,7 +94,7 @@ export const LatestPublicationsLoadMore = ({ pageSize, type, initialOffset }: Lo
   return (
     <>
       {publications.length > 0 && (
-        <div className="mt-3 space-y-3 text-left">
+        <div className="text-left">
           {publications.map(publication => (
             <PublicationCard key={publication.id} publication={publication} />
           ))}

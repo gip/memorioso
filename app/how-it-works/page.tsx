@@ -11,7 +11,7 @@ const Page = () => (
       <p className="text-xs font-medium uppercase tracking-[0.16em] text-blurple">
         How it works
       </p>
-      <h1 className="spectral mt-2 text-3xl font-semibold leading-tight sm:text-4xl">
+      <h1 className="spectral mt-2 text-title font-semibold">
         Human writing, independently verifiable.
       </h1>
 

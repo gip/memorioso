@@ -4,6 +4,7 @@ import { Suspense } from 'react'
 import { libroServiceReadsEnabled } from '@/lib/libro-service/client'
 import { HomeDrafts } from '@/components/HomeDrafts'
 import { LatestPublications } from '@/components/LatestPublications'
+import { TextListSkeleton } from '@/components/TextListCard/Skeleton'
 
 async function HomeFeed() {
   // Unlike /latest, the home page has no searchParams boundary to defer service reads.
@@ -14,7 +15,7 @@ async function HomeFeed() {
 const Page = () => (
   <main className="w-full min-w-0 py-8">
     <section className="spectral mx-auto w-full rounded-lg px-8 py-7 text-center text-lg leading-relaxed text-foreground sm:px-12">
-      <h1 className="text-3xl font-semibold italic leading-tight">For Human Creativity</h1>
+      <h1 className="text-title font-semibold">For Human Creativity</h1>
       <p className="mt-4 text-foreground">
         A protocol to protect and preserve human-created texts, stories, novels,
         publications, articles, pictures, and more.
@@ -34,7 +35,7 @@ const Page = () => (
     </section>
 
     <HomeDrafts />
-    <Suspense fallback={null}><HomeFeed /></Suspense>
+    <Suspense fallback={<div className="mt-8"><TextListSkeleton rows={5} label="Loading latest articles" /></div>}><HomeFeed /></Suspense>
   </main>
 )
 

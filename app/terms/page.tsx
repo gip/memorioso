@@ -3,7 +3,7 @@ export const metadata = { title: 'Terms of Use · Memorioso' }
 const TermsPage = () => {
   return (
     <main className="py-12">
-      <h1 className="text-3xl font-bold mb-8">Terms of Use</h1>
+      <h1 className="spectral text-title font-semibold mb-8">Terms of Use</h1>
 
       <section className="space-y-6">
         <div>

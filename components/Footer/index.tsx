@@ -1,20 +1,18 @@
-import { Divider } from '../Divider'
 import { cn } from '@/lib/utils'
+
+const linkClass = 'transition-colors hover:text-foreground hover:underline'
 
 export const Footer = ({ className }: { className?: string }) => (
   <footer className={cn('mb-8 mt-auto', className)}>
-    <Divider />
-    <div className="mt-4 text-center text-xs">
-      <div>
-        <i>
-          Memorioso is currently in the{' '}
-          <a href="/article/2" className="text-blurple hover:underline">Make It Work</a> stage.
-        </i>
-      </div>
-      <div className="mt-2 flex items-center justify-center gap-2 whitespace-nowrap">
-        <a href="/terms" className="text-blurple hover:underline">Terms of Use</a>
-        <span>•</span>
-        <a href="/privacy" className="text-blurple hover:underline">Privacy Policy</a>
+    <div className="border-t pt-4 text-center text-xs text-muted-foreground lg:px-3 lg:text-left">
+      <p>
+        Memorioso is currently in the{' '}
+        <a href="/article/2" className="underline underline-offset-2 transition-colors hover:text-foreground">Make It Work</a> stage.
+      </p>
+      <div className="mt-2 flex items-center justify-center gap-2 whitespace-nowrap lg:justify-start">
+        <a href="/terms" className={linkClass}>Terms</a>
+        <span aria-hidden>·</span>
+        <a href="/privacy" className={linkClass}>Privacy</a>
       </div>
     </div>
   </footer>

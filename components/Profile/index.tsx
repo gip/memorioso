@@ -68,7 +68,7 @@ export const Profile = ({ subject }: { subject: string }) => {
   return (
     <div className="space-y-6 py-6 sm:py-10">
       <div>
-        <h1 className="spectral text-3xl font-semibold">Profile</h1>
+        <h1 className="spectral text-title font-semibold">Profile</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           This login controls exactly one permanent handle. Your display name and bio remain editable.
         </p>

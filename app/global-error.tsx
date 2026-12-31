@@ -1,7 +1,9 @@
 'use client'
 
+import { useEffect } from 'react'
 import { Inter } from 'next/font/google'
 import { ErrorState } from '@/components/ErrorState'
+import { applyTheme } from '@/lib/theme'
 import './globals.css'
 
 const inter = Inter({ subsets: ['latin'] })
@@ -18,8 +20,11 @@ export default function GlobalError({
   error: Error & { digest?: string }
   retry: () => void
 }) {
+  // This document replaces the one the theme script ran in.
+  useEffect(applyTheme, [])
+
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body className={inter.className}>
         <title>Memorioso</title>
         <div className="flex min-h-screen flex-col">

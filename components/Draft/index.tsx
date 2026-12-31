@@ -152,7 +152,7 @@ const PublishProgress = ({ step, status }: { step: number; status: string | null
               <span
                 className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs ${
                   done
-                    ? 'bg-blurple text-white'
+                    ? 'bg-blurple text-blurple-foreground'
                     : active
                     ? 'bg-primary text-primary-foreground'
                     : 'bg-muted text-muted-foreground'

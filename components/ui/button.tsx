@@ -19,7 +19,7 @@ const buttonVariants = cva(
           "bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80",
         ghost: "hover:bg-accent hover:text-accent-foreground",
         link: "text-primary underline-offset-4 hover:underline",
-        blurple: "bg-blurple text-white shadow hover:bg-blurple/90",
+        blurple: "bg-blurple text-blurple-foreground shadow hover:bg-blurple/90",
         soft: "bg-blurple/10 text-blurple hover:bg-blurple/20",
       },
       size: {

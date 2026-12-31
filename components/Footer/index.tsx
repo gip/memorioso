@@ -1,3 +1,4 @@
+import { ThemeToggle } from '@/components/ThemeToggle'
 import { cn } from '@/lib/utils'
 
 const linkClass = 'transition-colors hover:text-foreground hover:underline'
@@ -14,6 +15,8 @@ export const Footer = ({ className }: { className?: string }) => (
         <span aria-hidden>·</span>
         <a href="/privacy" className={linkClass}>Privacy</a>
       </div>
+      {/* On small screens the choice lives in the header menu. */}
+      <ThemeToggle className="mt-3 hidden lg:inline-flex" />
     </div>
   </footer>
 )

@@ -4,6 +4,7 @@
 
 @layer base {
   :root {
+    color-scheme: light;
     --background: 40 43% 99%;
     --foreground: 30 6% 11%;
     --card: 0 0% 100%;
@@ -32,35 +33,40 @@
     --black: #000;
     --white: #fff;
     --blurple: 82 0 255;
+    --blurple-foreground: 255 255 255;
   }
-  .dark {
-    --background: 240 10% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 240 10% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 240 10% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 240 5.9% 10%;
-    --secondary: 240 3.7% 15.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 240 3.7% 15.9%;
-    --muted-foreground: 240 5% 64.9%;
-    --accent: 240 3.7% 15.9%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 240 3.7% 15.9%;
-    --input: 240 3.7% 15.9%;
-    --ring: 240 4.9% 83.9%;
-    --chart-1: 220 70% 50%;
-    --chart-2: 160 60% 45%;
-    --chart-3: 30 80% 55%;
-    --chart-4: 280 65% 60%;
-    --chart-5: 340 75% 55%;
-    --black: #000;
-    --white: #fff;
-    --blurple: 82 0 255;
+  /* Screen only, so a page printed from dark mode keeps dark text on white paper. */
+  @media screen {
+    .dark {
+      color-scheme: dark;
+      --background: 30 8% 8%;
+      --foreground: 40 20% 91%;
+      --card: 30 7% 11%;
+      --card-foreground: 40 20% 91%;
+      --popover: 30 7% 11%;
+      --popover-foreground: 40 20% 91%;
+      --primary: 40 24% 92%;
+      --primary-foreground: 30 8% 8%;
+      --secondary: 30 6% 15%;
+      --secondary-foreground: 40 20% 91%;
+      --muted: 30 6% 15%;
+      --muted-foreground: 35 8% 64%;
+      --accent: 30 6% 15%;
+      --accent-foreground: 40 20% 91%;
+      --destructive: 0 80% 70%;
+      --destructive-foreground: 30 8% 8%;
+      --border: 30 6% 19%;
+      --input: 30 6% 25%;
+      --ring: 40 20% 85%;
+      --chart-1: 220 70% 50%;
+      --chart-2: 160 60% 45%;
+      --chart-3: 30 80% 55%;
+      --chart-4: 280 65% 60%;
+      --chart-5: 340 75% 55%;
+      /* The light purple is too dark to read here, so it lifts and carries dark text. */
+      --blurple: 167 145 255;
+      --blurple-foreground: 22 20 19;
+    }
   }
 }
 @layer base {

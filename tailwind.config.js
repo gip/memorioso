@@ -21,7 +21,10 @@ module.exports = {
   			sm: 'calc(var(--radius) - 4px)'
   		},
   		colors: {
-			blurple: 'rgb(var(--blurple) / <alpha-value>)',
+			blurple: {
+				DEFAULT: 'rgb(var(--blurple) / <alpha-value>)',
+				foreground: 'rgb(var(--blurple-foreground) / <alpha-value>)'
+			},
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',
   			card: {

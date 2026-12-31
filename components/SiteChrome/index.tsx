@@ -16,6 +16,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Footer } from '@/components/Footer'
 import { HomeActions, getPrimarySiteAction } from '@/components/HomeActions'
+import { ThemeMenuGroup } from '@/components/ThemeToggle'
 import { MemMark } from '@/components/MemMark'
 import { isAuthRequiredPath } from '@/lib/auth-routes'
 import { useWorldIdAuth } from '@/lib/world-id/client-auth'
@@ -166,6 +167,8 @@ const SiteChromeShell = ({ children }: { children: React.ReactNode }) => {
                   </DropdownMenuItem>
                 </>
               )}
+              <DropdownMenuSeparator />
+              <ThemeMenuGroup />
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

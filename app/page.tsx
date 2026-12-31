@@ -16,8 +16,8 @@ const Page = () => (
   <main className="w-full min-w-0 py-8">
     <section className="spectral mx-auto w-full rounded-lg px-8 py-7 text-center text-lg leading-relaxed text-foreground sm:px-12">
       <h1 className="text-title font-semibold">For Human Creativity</h1>
-      <p className="mt-4 text-pretty">
-        Memorioso protects and preserves human-created work, using World Network&apos;s{' '}
+      <p className="mt-4 text-balance">
+        Memorioso protects human-created work, using World Network&apos;s{' '}
         <Link
           href="https://whitepaper.world.org/#proof-of-human-(poh)"
           className="text-blurple hover:underline"
@@ -26,9 +26,14 @@ const Page = () => (
         >
           Proof of Human
         </Link>{' '}
-        to ensure every user is a real person.{' '}
-        <Link href="/how-it-works" className="whitespace-nowrap text-blurple hover:underline">How it works</Link>
+        to ensure every user is a real person.
       </p>
+      <Link
+        href="/how-it-works"
+        className="mt-4 inline-block font-sans text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+      >
+        How it works <span aria-hidden>→</span>
+      </Link>
     </section>
 
     <HomeDrafts />

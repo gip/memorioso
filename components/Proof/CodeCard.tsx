@@ -58,7 +58,7 @@ export const CodeCard = ({ code, filename }: { code: string; filename: string })
         </div>
       </div>
       {open && (
-        <pre className="max-h-[26rem] overflow-auto border-t border-border bg-white px-3 py-3 font-mono text-xs leading-[1.6] text-foreground">
+        <pre className="max-h-[26rem] overflow-auto border-t border-border bg-background px-3 py-3 font-mono text-xs leading-[1.6] text-foreground">
           <code>{code}</code>
         </pre>
       )}

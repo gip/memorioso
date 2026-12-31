@@ -141,6 +141,9 @@ const SiteChromeShell = ({ children }: { children: React.ReactNode }) => {
               <DropdownMenuItem asChild>
                 <Link href="/how-it-works">How it works</Link>
               </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="/libro">Libro protocol</Link>
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
 
               {!isAuthenticated ? (

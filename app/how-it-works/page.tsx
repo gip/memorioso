@@ -1,3 +1,5 @@
+import Link from 'next/link'
+
 export const metadata = { title: 'How it works · Memorioso' }
 
 const libroRegistryAddress = process.env.NEXT_PUBLIC_LIBRO_REGISTRY_ADDRESS
@@ -22,7 +24,8 @@ const Page = () => (
           authorship without learning the writer&apos;s identity.
         </p>
         <p>
-          Memorioso is built on Libro, an open protocol for portable authorship proofs. The Libro
+          Memorioso is built on{' '}
+          <Link href="/libro" className="text-blurple underline-offset-4 hover:underline">Libro</Link>, an open protocol for portable authorship proofs. The Libro
           record remains independently verifiable even when a publication is copied or shared
           somewhere else.
         </p>

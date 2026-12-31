@@ -455,6 +455,12 @@
       "path": "app/libro/[...flow]/page.tsx"
     },
     {
+      "path": "app/libro/page.test.tsx"
+    },
+    {
+      "path": "app/libro/page.tsx"
+    },
+    {
       "path": "app/not-found.tsx"
     },
     {

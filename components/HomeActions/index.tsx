@@ -212,6 +212,9 @@ export const HomeActions = ({ className }: { className?: string }) => {
         <QuietLink href="/how-it-works" active={pathname === '/how-it-works'}>
           How it works
         </QuietLink>
+        <QuietLink href="/libro" active={pathname === '/libro'}>
+          Libro protocol
+        </QuietLink>
       </nav>
     </div>
   )

@@ -122,7 +122,9 @@ export function serviceSummaryToPublicationInfo(summary: LibroPublicationSummary
     publication_subtitle: summary.subtitle,
     publication_excerpt: access === 'gated' ? buildGatedTeaser(summary.excerpt.replace(/&/g, '&amp;').replace(/</g, '&lt;')) : summary.excerpt,
     access,
-    authorship_label: summary.authorshipClass === 'agent' ? 'Human-authorized agent' : 'Signed by a human',
+    authorship_label: summary.legacyProof
+      ? 'Legacy signature'
+      : summary.authorshipClass === 'agent' ? 'Human-authorized agent' : 'Signed by a human',
     publication_type: summary.publicationType,
   }
 }

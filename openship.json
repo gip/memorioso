@@ -995,6 +995,9 @@
       "path": "lib/libro-service/cutover.ts"
     },
     {
+      "path": "lib/libro-service/feed-label.test.ts"
+    },
+    {
       "path": "lib/libro-service/oauth-metadata.test.ts"
     },
     {

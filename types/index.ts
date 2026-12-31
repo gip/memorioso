@@ -94,7 +94,7 @@ export type Author = {
     publication_title: string
     publication_subtitle: string
     publication_excerpt: string
-    authorship_label: 'Signed by a human' | 'Human-authorized agent'
+    authorship_label: 'Signed by a human' | 'Human-authorized agent' | 'Legacy signature'
     publication_type: PublicationKind
     access: PublicationAccess
   }

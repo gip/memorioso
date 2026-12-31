@@ -1074,6 +1074,7 @@ const DraftEditor = ({ draftId, initialType, revisionSourceId, initialReview = f
             </Button>
           ) : (
             <Button
+              variant="blurple"
               onClick={() => setIsConfirmOpen(true)}
               disabled={!canPublish || isEditingDisabled || isPollingRegistration}
               className="h-9 px-3 text-xs sm:h-10 sm:px-4 sm:text-sm"

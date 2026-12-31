@@ -36,7 +36,7 @@ export const HumanSeal = ({ size = 96, label = true, id = 'mem-human-seal' }: Hu
             d={`M ${r},${r} m 0,${-pathR} a ${pathR},${pathR} 0 1,1 0,${pathR * 2} a ${pathR},${pathR} 0 1,1 0,${-pathR * 2}`}
           />
         </defs>
-        <circle cx={r} cy={r} r={r - 1} fill="none" stroke={BLURPLE_LINE} strokeWidth="1" />
+        <circle className="seal-ring" pathLength={1} cx={r} cy={r} r={r - 1} fill="none" stroke={BLURPLE_LINE} strokeWidth="1" />
         {label && (
           <g
             fontSize={size * 0.092}
@@ -44,7 +44,7 @@ export const HumanSeal = ({ size = 96, label = true, id = 'mem-human-seal' }: Hu
             fill={BLURPLE}
             letterSpacing={size * 0.018}
             textAnchor="middle"
-            className="uppercase"
+            className="seal-label uppercase"
             style={{ fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" }}
           >
             <text>
@@ -60,7 +60,7 @@ export const HumanSeal = ({ size = 96, label = true, id = 'mem-human-seal' }: Hu
           </g>
         )}
       </svg>
-      <div className="absolute inset-0 flex items-center justify-center">
+      <div className="seal-mark absolute inset-0 flex items-center justify-center">
         <MemMark size={size * 0.46} />
       </div>
     </div>

@@ -103,7 +103,7 @@ const SiteChromeShell = ({ children }: { children: React.ReactNode }) => {
             )}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="icon" className="h-10 w-10 rounded-full">
+                <Button variant="ghost" size="icon" className="-mr-2 h-10 w-10 rounded-full">
                   <Menu className="h-5 w-5" />
                   <span className="sr-only">Menu</span>
                 </Button>

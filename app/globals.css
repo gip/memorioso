@@ -166,3 +166,42 @@
 .publication-prose strong {
   font-weight: 600;
 }
+
+/* The seal draws itself beside a publication signed moments ago. */
+.publication-verification:has([data-fresh-signature]) .seal-ring {
+  stroke-dasharray: 1;
+  animation: seal-ring 900ms ease-out both;
+}
+
+.publication-verification:has([data-fresh-signature]) .seal-mark {
+  animation: seal-mark 700ms 250ms ease-out both;
+}
+
+.publication-verification:has([data-fresh-signature]) .seal-label {
+  animation: seal-label 400ms 700ms ease-out both;
+}
+
+@keyframes seal-ring {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes seal-mark {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0); }
+}
+
+@keyframes seal-label {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-delay: 0s !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -30,7 +30,7 @@ const original = {
   publication_subtitle: 'A subtitle',
   publication_content: { html: '<p>The body</p>' },
   publication_date: '2026-12-28T21:14:00.000Z',
-  version: '1',
+  version: '2',
 } as unknown as PublicationRecord
 
 const version = (id: string, revisionNumber: number) => ({
@@ -60,6 +60,16 @@ describe('article order', () => {
     expect(positions).toEqual([...positions].sort((a, b) => a - b))
     expect(html).not.toContain('Share text')
     expect(html).not.toContain('Version 1')
+    expect(html.match(/<span aria-live="polite">Share<\/span>/g)).toHaveLength(1)
+  })
+
+  it('does not put the live seal on a publication that can no longer be verified', () => {
+    const html = renderToStaticMarkup(
+      <Publication publication={{ ...original, version: '1' }} proofLink="/article/48/proof" />
+    )
+    expect(html).toContain('Legacy signature')
+    expect(html).not.toContain('Signed by a human')
+    expect(html).not.toContain('/article/48/proof')
   })
 })
 

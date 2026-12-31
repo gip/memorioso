@@ -148,6 +148,13 @@ const Page = () => {
           </ol>
         </Section>
 
+        <Section title="Who confirms the human">
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+            Today, Libro relies on World ID to confirm that a writer is a real person. We plan to add more
+            providers of human identity later.
+          </p>
+        </Section>
+
         <Section title="Where things are kept">
           <dl className="mt-4">
             {RECORDS.map(({ where, what }) => (

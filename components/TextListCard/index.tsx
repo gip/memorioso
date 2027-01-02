@@ -1,10 +1,10 @@
 // Shared list card for feeds (publications and drafts). Same component on every
-// surface: serif title, optional subtitle, and a meta row that is either the
-// "Signed by a human" chip (signed) or an "Unsigned draft" marker.
+// surface: serif title, optional summary, and a meta row that ends with the
+// authorship chip (signed) or is an "Unsigned draft" marker.
 
 import type { ReactNode } from 'react'
 import Link from 'next/link'
-import { MemMark } from '@/components/MemMark'
+import { PublicationLink } from './PublicationLink'
 import { VerifiedChip } from '@/components/VerifiedChip'
 
 type TextListCardProps = {
@@ -13,65 +13,70 @@ type TextListCardProps = {
   subtitle?: string
   signed?: boolean
   authorshipLabel?: string
-  /** Trailing meta for signed items, e.g. "@caleb · 3 days ago" or "Caleb North · 2h ago". */
+  /** Leading meta for signed items, e.g. "@caleb · 3 days ago" or "Caleb North · 2h ago". */
   metaText?: ReactNode
   href?: string
+  prefetch?: 'visible' | 'intent' | false
   onClick?: () => void
 }
 
-const CardBody = ({ title, excerpt, subtitle, signed = true, metaText, authorshipLabel }: TextListCardProps) => (
-  <div className="flex items-start gap-3">
-    <div className="min-w-0 flex-1">
-      {title.trim() ? (
-        <div className="spectral line-clamp-2 text-[17px] font-semibold leading-tight text-foreground">
+const CardBody = ({ title, excerpt, subtitle, signed = true, metaText, authorshipLabel }: TextListCardProps) => {
+  const hasTitle = Boolean(title.trim())
+  const summary = subtitle || (hasTitle ? excerpt : undefined)
+  return (
+    <>
+      {hasTitle ? (
+        <div className="spectral line-clamp-2 text-pretty break-words text-heading font-semibold text-foreground decoration-1 underline-offset-4 group-hover:underline">
           {title}
         </div>
       ) : (
-        <div className="line-clamp-2 text-[14px] font-normal leading-snug text-foreground">
+        <div className="line-clamp-3 break-words text-base leading-relaxed text-foreground">
           {excerpt}
         </div>
       )}
-      {subtitle && (
-        <div className="mt-0.5 truncate text-[13px] text-muted-foreground">{subtitle}</div>
+      {summary && (
+        <div className="mt-2 line-clamp-2 break-words text-base leading-relaxed text-muted-foreground">{summary}</div>
       )}
-      <div className="mt-2 flex items-center gap-2">
+      <div className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-sm text-muted-foreground">
         {signed ? (
           <>
-            <VerifiedChip label={authorshipLabel} />
             {metaText && (
               <>
-                <span className="text-xs text-zinc-400">·</span>
-                <span className="text-xs text-zinc-400">{metaText}</span>
+                <span>{metaText}</span>
+                <span aria-hidden>·</span>
               </>
             )}
+            <VerifiedChip label={authorshipLabel} />
           </>
         ) : (
-          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-            <span className="h-1.5 w-1.5 rounded-full bg-zinc-400" />
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />
             Unsigned draft
           </span>
         )}
       </div>
-    </div>
-    {signed && <MemMark size={20} className="shrink-0 text-blurple opacity-90" />}
-  </div>
-)
-
-export const TextListCard = (props: TextListCardProps) => {
-  const className =
-    'block rounded-xl border bg-card px-4 py-3.5 shadow-sm transition hover:border-zinc-300 hover:shadow-md cursor-pointer'
-
-  if (props.href) {
-    return (
-      <Link href={props.href} className={className}>
-        <CardBody {...props} />
-      </Link>
-    )
-  }
-
-  return (
-    <div className={className} onClick={props.onClick}>
-      <CardBody {...props} />
-    </div>
+    </>
   )
 }
+
+// The hairline stays on the text column while the hover surface reaches past it.
+const ROW_CLASS = 'border-b border-input py-1'
+const SURFACE_CLASS =
+  'group -mx-3 block cursor-pointer rounded-lg px-3 py-5 transition-colors duration-150 hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+
+const CardSurface = (props: TextListCardProps) => {
+  const body = <CardBody {...props} />
+  if (!props.href) return <div className={SURFACE_CLASS} onClick={props.onClick}>{body}</div>
+  if (props.prefetch) {
+    return (
+      <PublicationLink href={props.href} className={SURFACE_CLASS} eager={props.prefetch === 'visible'}>
+        {body}
+      </PublicationLink>
+    )
+  }
+  return <Link href={props.href} prefetch={props.prefetch} className={SURFACE_CLASS}>{body}</Link>
+}
+
+export const TextListCard = (props: TextListCardProps) => (
+  <div className={ROW_CLASS}><CardSurface {...props} /></div>
+)

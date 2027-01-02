@@ -1,6 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
-  LIBRO_V1_REGISTRY_ADDRESS,
   canonicalPublicationSignal,
   hashPublicationSignal,
   hashLibroHandle,
@@ -15,6 +14,9 @@ import type {
   PublicationRecord,
   WorldIdProofV4,
 } from '@/types'
+
+const LIBRO_V1_REGISTRY_ADDRESS = '0x1111111111111111111111111111111111111111' as const
+vi.stubEnv('NEXT_PUBLIC_LIBRO_V1_REGISTRY_ADDRESS', LIBRO_V1_REGISTRY_ADDRESS)
 
 const publication: LibroPublicationV1 = {
   publication_schema: 'libro-publication-v1',
@@ -118,6 +120,16 @@ function agentProof(): LibroAgentProofV1 {
 }
 
 describe('Libro embed generation', () => {
+  it('supports imported human and agent publications without trusting changed content', () => {
+    for (const [payload, original] of [[publication, proof()], [agentPublication, agentProof()]] as const) {
+      const record = { ...payload, version: '3' } as PublicationRecord
+      const manifest = buildLibroEmbedManifest(record, original, '42')
+      const imported = { proof_type: 'libro_chain_import' as const, imported_at: new Date().toISOString(), manifest }
+      expect(buildLibroEmbedManifest(record, imported, '42')).toEqual(manifest)
+      expect(() => buildLibroEmbedManifest({ ...record, publication_title: 'Changed' }, imported)).toThrow()
+    }
+  })
+
   it('builds a v1 embed envelope around a human publication v2 payload', () => {
     const manifest = buildLibroEmbedManifest(
       { ...publicationV2, version: '3' } as PublicationRecord,
@@ -200,7 +212,7 @@ describe('Libro embed generation', () => {
   })
 
   it('reports the publication and approved registries being compared', () => {
-    const unsupportedRegistry = '0x1111111111111111111111111111111111111111'
+    const unsupportedRegistry = '0x9999999999999999999999999999999999999999'
     const unsupportedProof = proof()
     unsupportedProof.libro_registration = {
       ...unsupportedProof.libro_registration!,

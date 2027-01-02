@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
@@ -22,8 +23,11 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { MemMark } from '@/components/MemMark'
-import { YourDraftsButton } from '@/components/YourDraftsButton'
 import { useWorldIdAuth } from '@/lib/world-id/client-auth'
+
+const YourDraftsButton = dynamic(() =>
+  import('@/components/YourDraftsButton').then(module => module.YourDraftsButton)
+)
 
 export type PrimarySiteAction = {
   href: string
@@ -65,8 +69,9 @@ const QuietLink = ({
 }) => (
   <Link
     href={href}
+    prefetch={href === '/latest' ? true : null}
     aria-current={active ? 'page' : undefined}
-    className={`py-1.5 text-sm transition-colors hover:text-foreground ${
+    className={`rounded-md px-3 py-1.5 text-sm transition-colors hover:bg-accent hover:text-foreground ${
       active ? 'font-medium text-foreground' : 'text-muted-foreground'
     }`}
   >
@@ -93,14 +98,14 @@ export const HomeActions = ({ className }: { className?: string }) => {
   const handleSignIn = () => {
     setAccountError(null)
     signInWithWorldId().catch((error) => {
-      setAccountError(error instanceof Error ? error.message : 'Could not start World ID login')
+      setAccountError(error instanceof Error ? error.message : 'Could not start World ID sign-in')
     })
   }
 
   const handleSignOut = () => {
     setAccountError(null)
     signOut().catch((error) => {
-      setAccountError(error instanceof Error ? error.message : 'Failed to log out')
+      setAccountError(error instanceof Error ? error.message : 'Could not sign out')
     })
   }
 
@@ -110,7 +115,7 @@ export const HomeActions = ({ className }: { className?: string }) => {
 
   return (
     <div className={className}>
-      <Link href="/" className="mb-7 flex items-center justify-center gap-2.5">
+      <Link href="/" className="mb-7 flex items-center gap-2.5">
         <MemMark size={32} />
         <span className="text-2xl font-bold">Memorioso</span>
       </Link>
@@ -119,10 +124,10 @@ export const HomeActions = ({ className }: { className?: string }) => {
         {primaryAction.icon === 'write' ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="justify-start px-3">
+              <Button className="justify-start px-3">
                 <PenLine className="h-4 w-4" />
                 Start writing
-                <ChevronDown className="ml-auto h-3.5 w-3.5 text-muted-foreground" />
+                <ChevronDown className="ml-auto h-3.5 w-3.5 opacity-70" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-52 p-1.5">
@@ -131,7 +136,7 @@ export const HomeActions = ({ className }: { className?: string }) => {
                   <MessageSquareText className="h-4 w-4 text-blurple" />
                   <span>
                     <span className="block text-sm font-medium">Short</span>
-                    <span className="block text-[11px] text-muted-foreground">Plain text · 500 characters</span>
+                    <span className="block text-xs text-muted-foreground">Plain text · 500 characters</span>
                   </span>
                 </Link>
               </DropdownMenuItem>
@@ -140,7 +145,7 @@ export const HomeActions = ({ className }: { className?: string }) => {
                   <FileText className="h-4 w-4 text-blurple" />
                   <span>
                     <span className="block text-sm font-medium">Article</span>
-                    <span className="block text-[11px] text-muted-foreground">Title, formatting and images</span>
+                    <span className="block text-xs text-muted-foreground">Title, formatting and images</span>
                   </span>
                 </Link>
               </DropdownMenuItem>
@@ -162,7 +167,7 @@ export const HomeActions = ({ className }: { className?: string }) => {
         {isAuthenticated ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="min-w-0 justify-start px-3">
+              <Button variant="ghost" className="min-w-0 justify-start px-3">
                 <UserRound className="h-4 w-4 shrink-0" />
                 <span className="truncate">{user?.handle ? `@${user.handle}` : 'Account'}</span>
                 <ChevronDown className="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground" />
@@ -177,12 +182,12 @@ export const HomeActions = ({ className }: { className?: string }) => {
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => handleSignOut()}>
-                Log out
+                Sign out
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         ) : (
-          <Button variant="outline" className="justify-start px-3" onClick={handleSignIn}>
+          <Button variant="ghost" className="justify-start px-3" onClick={handleSignIn}>
             <LogIn className="h-4 w-4" />
             Sign in with World ID
           </Button>
@@ -206,6 +211,9 @@ export const HomeActions = ({ className }: { className?: string }) => {
         </QuietLink>
         <QuietLink href="/how-it-works" active={pathname === '/how-it-works'}>
           How it works
+        </QuietLink>
+        <QuietLink href="/libro" active={pathname === '/libro'}>
+          Libro protocol
         </QuietLink>
       </nav>
     </div>

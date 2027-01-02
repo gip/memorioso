@@ -1,11 +1,18 @@
 'use client'
 
-import { useEffect, useRef, useState, type ComponentProps } from 'react'
-import { IDKitSessionWidget } from '@worldcoin/idkit'
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
+import { CredentialRequest, IDKitSessionWidget, any as anyCredential } from '@worldcoin/idkit'
+import { WORLD_ID_LOGIN_CREDENTIALS } from '@/lib/world-id/constants'
 import { createMobileRequest, signalHashes } from '@/lib/world-id/mobile-bridge'
 import { callbackUrl, canUseMobileFlow, MOBILE_FLOW_TTL, pruneMobileFlows, safeReturnPath, saveMobileFlow, type MobileOperation } from '@/lib/world-id/mobile-store'
 
 type Props = ComponentProps<typeof IDKitSessionWidget> & { mobileOperation: MobileOperation }
+
+export function WorldIdLoginWidget(props: Omit<Props, 'constraints'>) {
+  const constraints = useMemo(() =>
+    anyCredential(...WORLD_ID_LOGIN_CREDENTIALS.map(credential => CredentialRequest(credential))), [])
+  return <WorldIdSessionWidget {...props} constraints={constraints} />
+}
 
 export function WorldIdSessionWidget({ mobileOperation, ...props }: Props) {
   const [mobile, setMobile] = useState<boolean | null>(null)
@@ -56,6 +63,6 @@ export function WorldIdSessionWidget({ mobileOperation, ...props }: Props) {
     void start()
   }, [mobile, props, mobileOperation])
   if (mobile === null) return null
-  if (!mobile) return <>{error && <p role="alert">{error}</p>}<IDKitSessionWidget {...props} /></>
-  return props.open ? <p role={error ? 'alert' : 'status'}>{error || 'Opening World ID verification…'}</p> : null
+  if (!mobile) return <>{error && <p role="alert" className="text-sm text-destructive">{error}</p>}<IDKitSessionWidget {...props} /></>
+  return props.open ? <p role={error ? 'alert' : 'status'} className={`text-sm ${error ? 'text-destructive' : 'text-muted-foreground'}`}>{error || 'Opening World ID verification…'}</p> : null
 }

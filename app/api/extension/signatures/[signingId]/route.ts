@@ -1,14 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { revalidateTag } from 'next/cache'
+import { reconcilePublicationStatus } from '@/lib/libro-service/project-event'
 import { pool } from '@/lib/db'
 import { getExtensionSession } from '@/lib/extension-auth'
 import { getServiceHumanPublicationStatus } from '@/lib/libro-service/client'
-import {
-  authorPublicationCountsCacheTag,
-  latestPublicationsCacheTag,
-  publicationCacheTag,
-  publicationHashCacheTag,
-} from '@/lib/db/publication-cache'
 
 type Params = Promise<{ signingId: string }>
 
@@ -30,19 +24,7 @@ export async function GET(request: NextRequest, { params }: { params: Params }):
     try {
       const status = await getServiceHumanPublicationStatus({ userId: session.user.id, challengeId: row.service_challenge_id })
       if (status.state === 'finalized' && status.publicationId) {
-        await pool.query(
-          `INSERT INTO publication_policies
-            (publication_id, signal_hash, "authorId", origin_client_id, access, access_price_usd)
-           VALUES ($1,$2,$3,$4,'public',NULL)
-           ON CONFLICT (publication_id) DO UPDATE SET signal_hash = EXCLUDED.signal_hash,
-             modified_at = CURRENT_TIMESTAMP`,
-          [status.publicationId, status.signalHash, row.authorId, process.env.LIBRO_OAUTH_CLIENT_ID],
-        )
-        await pool.query(`UPDATE drafts SET status = 'published', modified_at = CURRENT_TIMESTAMP WHERE id = $1`, [signingId])
-        revalidateTag(publicationCacheTag(status.publicationId), { expire: 0 })
-        revalidateTag(publicationHashCacheTag(status.signalHash), { expire: 0 })
-        revalidateTag(authorPublicationCountsCacheTag(row.authorId), { expire: 0 })
-        revalidateTag(latestPublicationsCacheTag, { expire: 0 })
+        await reconcilePublicationStatus(row, status)
       }
       return NextResponse.json({
         success: true,

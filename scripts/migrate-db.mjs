@@ -213,19 +213,34 @@ export function assertDestructiveMigrationConfirmed(migration, environment = pro
   }
 }
 
-async function applyMigration(client, migration, table) {
-  assertDestructiveMigrationConfirmed(migration)
-  await client.query('BEGIN')
+// The first revision migration drops the conflict target used by the old
+// release. Publish its replacement in the same transaction on both databases.
+export function migrationBatches(pending) {
+  const batches = []
+  for (let index = 0; index < pending.length; index++) {
+    const migration = pending[index]
+    const batch = [migration]
+    if (['025_publication_revisions.sql', '005_publication_revisions.sql'].includes(migration.fileName)) {
+      const expected = String(migration.version + 1).padStart(3, '0') + '_revision_compatibility.sql'
+      if (pending[index + 1]?.fileName !== expected) throw new Error(`Missing paired migration ${expected}`)
+      batch.push(pending[++index])
+    }
+    batches.push(batch)
+  }
+  return batches
+}
 
+async function applyBatch(client, batch, table) {
+  for (const migration of batch) assertDestructiveMigrationConfirmed(migration)
+  await client.query('BEGIN')
   try {
-    await client.query(migration.sql)
-    await client.query(
-      `
-        INSERT INTO public.${table} (version, name, checksum)
-        VALUES ($1, $2, $3)
-      `,
-      [migration.version, migration.fileName, migration.checksum],
-    )
+    for (const migration of batch) {
+      await client.query(migration.sql)
+      await client.query(
+        `INSERT INTO public.${table} (version, name, checksum) VALUES ($1, $2, $3)`,
+        [migration.version, migration.fileName, migration.checksum],
+      )
+    }
     await client.query('COMMIT')
   } catch (error) {
     await client.query('ROLLBACK')
@@ -257,10 +272,11 @@ export async function migrate(config = createMigrationConfig()) {
       return
     }
 
-    for (const migration of pendingMigrations) {
-      console.log(`Applying ${migration.fileName}...`)
-      await applyMigration(client, migration, config.table)
-      console.log(`Applied ${migration.fileName}.`)
+    for (const batch of migrationBatches(pendingMigrations)) {
+      const names = batch.map(migration => migration.fileName).join(', ')
+      console.log(`Applying ${names}...`)
+      await applyBatch(client, batch, config.table)
+      console.log(`Applied ${names}.`)
     }
 
     console.log(`Applied ${pendingMigrations.length} migration(s).`)

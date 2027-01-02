@@ -1,3 +1,4 @@
+import { registryProtocolVersion } from '@libro/core'
 import { NextRequest, NextResponse } from 'next/server'
 import type { IDKitResultSession } from '@worldcoin/idkit'
 import { pool } from '@/lib/db'
@@ -27,21 +28,8 @@ export async function PUT(
   const user = await getAuthenticatedUser()
   if (!user) return NextResponse.json({ success: false, message: 'Authentication required' }, { status: 401 })
 
-  let worldIdConfig
-  let config
-  try {
-    worldIdConfig = getWorldIdServerConfig()
-    config = getLibroAgentServerConfig()
-  } catch (error) {
-    return NextResponse.json({ success: false, message: error instanceof Error ? error.message : 'Invalid configuration' }, { status: 500 })
-  }
-
   const { registrationId } = await params
   const body = await req.json().catch(() => null) as RequestBody | null
-  if (!body?.idkitResult) {
-    return NextResponse.json({ success: false, message: 'World ID session result is required' }, { status: 400 })
-  }
-
   const client = await pool.connect()
   try {
     await client.query('BEGIN')
@@ -59,8 +47,19 @@ export async function PUT(
     )
     if (result.rows.length === 0) return await fail('Agent registration not found', 404)
     const row = result.rows[0]
+    const protocol = registryProtocolVersion(row.registry_address)
+    if (!protocol) throw new Error('Untrusted recorded registry')
+    const config = getLibroAgentServerConfig(protocol === 'libro-v2' ? 'libro-agent-v2' : 'libro-agent-v1')
     if (row.finalized_at) return await fail('Agent registration is already finalized')
 
+    if (row.revoked_at || new Date(row.expires_at).getTime() <= Date.now()) return await fail('Agent registration is no longer valid')
+    if (row.transaction) {
+      await client.query('COMMIT')
+      return NextResponse.json({ success: true, registrationId, registrationHash: row.registration_hash,
+        transaction: row.transaction, userOpHash: row.user_op_hash, transactionHash: row.transaction_hash })
+    }
+    if (!body?.idkitResult) return await fail('World ID session result is required')
+    const worldIdConfig = getWorldIdServerConfig()
     const payload = row.payload as AgentRegistrationPayload
     const recreated = createAgentRegistrationPayload({
       handleHash: row.handle_hash,
@@ -96,16 +95,18 @@ export async function PUT(
       return await fail(error instanceof Error ? error.message : 'Invalid session proof')
     }
 
-    const claim = await client.query(
+    const needsClaim = config.protocolVersion === 'libro-agent-v1' && !(await client.query(
       `SELECT id FROM libro_handle_claims
-       WHERE "userId" = $1 AND handle_hash = $2 AND session_commitment = $3`,
-      [user.id, row.handle_hash, row.session_commitment]
-    )
+       WHERE "userId" = $1 AND handle_hash = $2 AND session_commitment = $3
+       UNION ALL SELECT id FROM libro_registry_handle_claims
+       WHERE "userId" = $1 AND handle_hash = $2 AND session_commitment = $3 AND registry_address = $4`,
+      [user.id, row.handle_hash, row.session_commitment, row.registry_address]
+    )).rows.length
     const transaction = prepareAgentRegistration({
       result: validated,
       contractRegistration: recreated.contractRegistration,
       handle: row.handle,
-      claimHandle: claim.rows.length === 0,
+      claimHandle: needsClaim,
       config,
     })
     const proof = {

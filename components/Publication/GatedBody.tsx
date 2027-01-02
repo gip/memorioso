@@ -1,6 +1,7 @@
+import { connection } from 'next/server'
 import { resolvePublicationAccess } from '@/lib/access/publication-access'
 import { buildGatedTeaser } from '@/lib/access/teaser'
-import { publicationContentPath } from '@/lib/publication-kind'
+import { publicationContentPath } from '@/lib/publication-path'
 import type { PublicationKind } from '@/types'
 import { ArticleProse, ShortProse } from './prose'
 import { UnlockDialog } from './UnlockDialog'
@@ -18,6 +19,8 @@ export const GatedBody = async ({
   kind: PublicationKind
   html: string
 }) => {
+  // Never prefetch the unlocked body, even with a signed-in session.
+  await connection()
   const decision = await resolvePublicationAccess(publicationId)
 
   if (decision.allowed) {
@@ -32,16 +35,16 @@ export const GatedBody = async ({
   return (
     <div>
       <div className="relative">
-        <p className="publication-prose spectral text-[19px] leading-[1.72] text-zinc-900">
+        <p className="publication-prose spectral text-reading text-foreground">
           {buildGatedTeaser(html)}
         </p>
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-b from-transparent to-white"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-b from-transparent to-background"
         />
       </div>
 
-      <div className="mt-6 flex flex-col items-center gap-3 rounded-xl border border-zinc-200/80 bg-zinc-50/60 px-5 py-8 text-center">
+      <div className="mt-6 flex flex-col items-center gap-3 rounded-xl border border-border bg-muted/50 px-5 py-8 text-center">
         <p className="text-sm font-semibold text-foreground">
           The author gated the rest of this publication
         </p>

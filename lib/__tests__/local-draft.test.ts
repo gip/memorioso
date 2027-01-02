@@ -50,6 +50,27 @@ describe('local draft storage', () => {
     expect(readLocalDraft()).toBeNull()
   })
 
+  it('separates revisions by writer and publication from drafts with the same id', () => {
+    const scope = { userId: 1, publicationId: '7' }
+    writeLocalDraft({ previousPublicationId: '7', title: 'Update', subtitle: '', content: { html: '' } }, scope)
+    expect(readLocalDraft(scope)?.title).toBe('Update')
+    expect(readLocalDraft({ userId: 2, publicationId: '7' })).toBeNull()
+    expect(readLocalDraft({ userId: 1, publicationId: '8' })).toBeNull()
+    expect(readLocalDraft({ userId: 1, draftId: '7' })).toBeNull()
+    expect(readLocalDraft()).toBeNull()
+  })
+
+  it('refuses to overwrite or remove a newer revision from another tab', () => {
+    const scope = { userId: 1, publicationId: '7' }
+    const draft = { title: 'Original', subtitle: '', content: { html: '' } }
+    writeLocalDraft(draft, scope)
+    const original = readLocalDraft(scope)!
+    writeLocalDraft({ ...draft, title: 'Newer' }, scope)
+    expect(writeLocalDraft(draft, scope, original)).toBe(false)
+    clearLocalDraft(scope, original)
+    expect(readLocalDraft(scope)?.title).toBe('Newer')
+  })
+
   it('clears the stored draft', () => {
     writeLocalDraft({ title: 'Notes', subtitle: '', content: { html: '' } })
     clearLocalDraft()

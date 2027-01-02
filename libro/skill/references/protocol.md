@@ -1,39 +1,116 @@
-# Libro v1 Protocol Reference
+# Libro v2 protocol reference
 
-Libro's registry and proof protocol remains `libro-v1`. New direct-human publications use
-`publication_schema: "libro-publication-v2"`, and new agent publications use
-`publication_schema: "libro-agent-publication-v2"`. Verifiers must continue accepting both v1
-publication schemas because their registered signal hashes are permanent.
+New human publications use `libro-publication-v3` with `libro-v2`. Agents use
+`libro-agent-publication-v3` with `libro-agent-v2`. Retain the original v1 registry,
+payload and signal rules for historical schema v1 and v2 proofs.
 
-## Canonical Signal
+## Canonical signal
 
-The signed signal is the canonical JSON string of the publication payload. Keys are sorted recursively before `JSON.stringify`, and undefined fields are omitted. Direct-human v1 and v2 signals replace `publication_content` with its canonical `content_hash`; agent publication signals retain the complete payload.
+For v3 use `canonicalPublicationSignal` from `@libro/core`. It hashes the complete canonical
+payload and commits to the handle, predecessor registry and signal hash, authorship class,
+chain ID and current registry. The World ID signal is `libro-publication-v2:` followed by
+the hexadecimal commitment digest including `0x`. Use `hashPublicationSignal` for its field hash.
+The agent signs typed data bound to that field hash and its registration. Access policy stays
+outside the signed payload.
 
-Publication schema v1 requires the legacy, publisher-local `author_id_libro` string. Publication
-schema v2 removes that field and allows this scoped metadata instead:
+A human can omit `author_reference` or use the exact scoped reference from `whoami`.
+An agent must preserve the reference frozen at authorization. The handle hash identifies
+the author. A client reference never grants authority. New titles and subtitles are strings
+of at most 255 characters each. Include either a title or readable body text.
+
+## Compatibility examples
+
+These are fixed test vectors, with illustrative addresses, hashes and dates. Use verified
+deployment addresses, a fresh publication date and real predecessor and authorization data
+when publishing. For an agent request also supply the registration's scoped author reference.
+
+### Human original
 
 ```json
 {
-  "author_reference": {
-    "namespace": "https://memorioso.xyz",
-    "id": "8d22d0e5-2a31-42ca-9356-6e2b3c16a4aa"
-  }
+  "publication_schema": "libro-publication-v3",
+  "libro_protocol_version": "libro-v2",
+  "world_id_protocol_version": "4.0",
+  "world_id_proof_type": "session",
+  "world_id_credential_policy": "orb",
+  "author_name_libro": "Ada",
+  "author_handle_libro": "ada",
+  "author_handle_hash_libro": "0x24594aaefd000e9143d29865ad2d4b1f7dd92f11bfe9f1700101dc459f655501",
+  "author_bio_libro": "",
+  "publication_title": "A human article",
+  "publication_subtitle": "",
+  "publication_content": {
+    "html": "<p>Hello human world.</p>"
+  },
+  "publication_date": "2026-07-21T12:00:00.000Z",
+  "initially_published_at": "2026-07-21T12:00:00.000Z",
+  "revision_number": 1,
+  "previous_publication": null,
+  "publication_registry": "0x2222222222222222222222222222222222222222"
 }
 ```
 
-`author_reference` is optional and is never authorship evidence. Its `namespace` is a canonical
-HTTPS origin with no credentials, path, query, fragment, or trailing slash; HTTP is permitted only
-for localhost development. Its opaque `id` is trimmed, non-empty, and at most 256 characters. The
-object has exactly those two properties. Libro does not require the id to be a UUID. The normalized
-handle hash bound to the World ID session remains the protocol author identity.
+### Human update of a v1 original
 
-The signal hash is the World ID `hashSignal(signalText)` field-element hash. This value must match every `responses[].signal_hash` in the IDKit result and is passed to the registry as `uint256 signalHash`.
+```json
+{
+  "publication_schema": "libro-publication-v3",
+  "libro_protocol_version": "libro-v2",
+  "world_id_protocol_version": "4.0",
+  "world_id_proof_type": "session",
+  "world_id_credential_policy": "orb",
+  "author_name_libro": "Ada",
+  "author_handle_libro": "ada",
+  "author_handle_hash_libro": "0x24594aaefd000e9143d29865ad2d4b1f7dd92f11bfe9f1700101dc459f655501",
+  "author_bio_libro": "",
+  "publication_title": "A human article",
+  "publication_subtitle": "",
+  "publication_content": {
+    "html": "<p>Hello human world.</p>"
+  },
+  "publication_date": "2026-07-22T12:00:00.000Z",
+  "initially_published_at": "2026-07-21T12:00:00.000Z",
+  "revision_number": 2,
+  "previous_publication": {
+    "chain_id": 480,
+    "registry_address": "0x1111111111111111111111111111111111111111",
+    "signal_hash": "0x0000000000000000000000000000000000000000000000000000000000000457"
+  },
+  "publication_registry": "0x2222222222222222222222222222222222222222"
+}
+```
 
-Direct Libro publications require `world_id_credential_policy: "orb"` and reject broader or document-based policies.
+### Agent update
 
-`publication_title` and `publication_subtitle` are always present strings but may be empty. Producers normalize absent or whitespace-only values to `""`; they do not omit these fields or encode them as `null`. A publication must have either a non-empty normalized title or readable text in `publication_content.html`. Body text is evaluated after HTML parsing, entity decoding, Unicode NFC normalization, and whitespace collapsing; scripts, styles, templates, images, and other non-text media do not count.
+```json
+{
+  "publication_schema": "libro-agent-publication-v3",
+  "author_name_libro": "Ada",
+  "author_handle_libro": "ada",
+  "author_handle_hash_libro": "0x24594aaefd000e9143d29865ad2d4b1f7dd92f11bfe9f1700101dc459f655501",
+  "author_bio_libro": "",
+  "publication_title": "A human article",
+  "publication_subtitle": "",
+  "publication_content": {
+    "html": "<p>Hello human world.</p>"
+  },
+  "publication_date": "2026-07-22T12:00:00.000Z",
+  "initially_published_at": "2026-07-21T12:00:00.000Z",
+  "revision_number": 2,
+  "previous_publication": {
+    "chain_id": 480,
+    "registry_address": "0x2222222222222222222222222222222222222222",
+    "signal_hash": "0x00000000000000000000000000000000000000000000000000000000000004bc"
+  },
+  "publication_registry": "0x2222222222222222222222222222222222222222",
+  "libro_agent_protocol_version": "libro-agent-v2",
+  "authorship_claim": "human_authorized_agent",
+  "agent_address": "0x3333333333333333333333333333333333333333",
+  "agent_registration_hash": "0x4444444444444444444444444444444444444444444444444444444444444444"
+}
+```
 
-## World ID 4.0 Mapping
+## World ID 4.0 mapping
 
 For a v4 session proof, map the first accepted credential response:
 
@@ -50,18 +127,15 @@ The registry constructor fixes:
 - World ID v4 verifier address
 - numeric `rpId` (`uint64`), derived from `WORLD_ID_RP_ID` by interpreting the 16 hex characters after `rp_`
 
-Session requests have no action and use the canonical publication JSON as the credential signal. Direct publication does not force an additional user-presence check; agent authorization does. Publication schema v2 does not change this proof mapping or the registry ABI.
+Use the canonical signal above for the session request. A new handle requires a separate
+claim. An existing v1 binding can be imported. Agent authorization still requires presence.
 
 ## Contract ABI
 
-```solidity
-function claimHandleAndRegisterHumanDocument(string calldata handle, uint256 signalHash, WorldIdSessionProof calldata proof) external;
-function registerHumanDocument(bytes32 handleHash, uint256 signalHash, WorldIdSessionProof calldata proof) external;
-function verifyHumanDocument(uint256 signalHash, bytes32 handleHash) external view returns (bool);
-event HumanDocumentRegistered(uint256 indexed signalHash, bytes32 indexed handleHash, uint256 indexed sessionNullifier);
-```
-
-Handle claims and submission are permissionless. An unclaimed normalized handle is permanently assigned to the first valid World ID session proof, and later proofs must resolve to that registered session commitment.
+Use `libroRegistryV2Abi` and `v2PublicationCommitment` from `@libro/core`.
+Human updates call `registerHumanPublication` and agents call `registerAgentPublication`.
+An original has no predecessor. An update must reference the current head of its family.
+The contract enforces the same handle and prevents an agent from revising a human publication.
 
 The registry stores bidirectional handle/session mappings, consumes session nullifiers, and stores the handle for every document. Claims cannot be transferred or overwritten.
 
@@ -80,7 +154,7 @@ await MiniKit.sendTransaction({
 });
 ```
 
-After MiniKit submission, poll the user operation receipt and send only `userOpHash` and final `transactionHash` to the backend. Do not persist MiniKit `from` or any wallet metadata.
+Record the wallet operation hash before polling for its transaction receipt. Resume the same operation after interruption. Do not persist MiniKit `from` or any wallet metadata.
 
 ## Verification
 
@@ -97,7 +171,8 @@ const registered = await publicClient.readContract({
 
 The result is true only if the signal was previously registered through a successful World ID verifier call.
 
-For website embeds, also compare the payload handle hash with `HumanDocumentRegistered`. See [embed.md](embed.md).
+Check the exact registration receipt and, for an update, its `PublicationUpdated` event.
+Read `getPublicationStatus` on v2 to distinguish an older verified version from the current head. See [embed.md](embed.md).
 
 ## Privacy Note
 

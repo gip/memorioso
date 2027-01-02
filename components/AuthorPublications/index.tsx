@@ -6,11 +6,12 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
-import type { PublicationInfo } from '@/types'
+import { Button } from '@/components/ui/button'
+import type { PublicationInfo, PublicationKind } from '@/types'
 import { TextListCard } from '@/components/TextListCard'
-import { Skeleton } from '@/components/ui/skeleton'
+import { TextListSkeleton } from '@/components/TextListCard/Skeleton'
 import { timeAgo } from '@/lib/time'
-import { publicationPath, type PublicationKind } from '@/lib/publication-kind'
+import { publicationPath } from '@/lib/publication-path'
 import type { AuthorPublicationCounts } from '@/lib/db/objects'
 
 type AuthorPublicationsProps = {
@@ -39,6 +40,7 @@ export const AuthorPublications = ({ authorId, counts }: AuthorPublicationsProps
   const [loaded, setLoaded] = useState(false)
   const [hasMore, setHasMore] = useState(true)
   const [isLoading, setIsLoading] = useState(false)
+  const [failed, setFailed] = useState(false)
   const [isArmed, setIsArmed] = useState(false)
   const sentinelRef = useRef<HTMLDivElement | null>(null)
   const offsetRef = useRef(0)
@@ -53,6 +55,7 @@ export const AuthorPublications = ({ authorId, counts }: AuthorPublicationsProps
     const runId = runIdRef.current
     isFetchingRef.current = true
     setIsLoading(true)
+    setFailed(false)
     try {
       const raw = await fetch(
         `/api/author/${authorId}/publications?limit=${PAGE_SIZE}&offset=${offsetRef.current}&type=${tab}`
@@ -64,11 +67,11 @@ export const AuthorPublications = ({ authorId, counts }: AuthorPublicationsProps
         setPublications(previous => [...previous, ...response.publications!])
         setHasMore(response.hasMore === true)
       } else {
-        setHasMore(false)
+        setFailed(true)
       }
     } catch (error) {
       console.error('Failed to fetch author publications:', error)
-      if (runId === runIdRef.current) setHasMore(false)
+      if (runId === runIdRef.current) setFailed(true)
     } finally {
       if (runId === runIdRef.current) {
         isFetchingRef.current = false
@@ -104,7 +107,7 @@ export const AuthorPublications = ({ authorId, counts }: AuthorPublicationsProps
 
   useEffect(() => {
     const sentinel = sentinelRef.current
-    if (!sentinel || !hasMore || !isArmed) return
+    if (!sentinel || !hasMore || !isArmed || failed) return
 
     const observer = new IntersectionObserver(
       entries => {
@@ -116,10 +119,10 @@ export const AuthorPublications = ({ authorId, counts }: AuthorPublicationsProps
     )
     observer.observe(sentinel)
     return () => observer.disconnect()
-  }, [activeTab, hasMore, isArmed, loadMore, publications.length])
+  }, [activeTab, failed, hasMore, isArmed, loadMore, publications.length])
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-1">
       <div className="flex items-center gap-1 border-b" role="tablist">
         {TABS.map(tab => (
           <button
@@ -128,7 +131,7 @@ export const AuthorPublications = ({ authorId, counts }: AuthorPublicationsProps
             role="tab"
             aria-selected={activeTab === tab.kind}
             onClick={() => setActiveTab(tab.kind)}
-            className={`border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
+            className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
               activeTab === tab.kind
                 ? 'border-blurple text-foreground'
                 : 'border-transparent text-muted-foreground hover:text-foreground'
@@ -139,10 +142,11 @@ export const AuthorPublications = ({ authorId, counts }: AuthorPublicationsProps
         ))}
       </div>
 
-      <div className="space-y-3 text-left">
+      <div className="text-left">
         {publications.map(publication => (
           <TextListCard
             key={publication.id}
+            prefetch={publication.access === 'public' ? 'intent' : false}
             href={publicationPath(publication.publication_type, publication.id)}
             title={publication.publication_title}
             excerpt={publication.publication_excerpt}
@@ -152,34 +156,32 @@ export const AuthorPublications = ({ authorId, counts }: AuthorPublicationsProps
           />
         ))}
         {!loaded && (
-          <>
-            <Skeleton className="h-[86px] w-full rounded-xl" />
-            <Skeleton className="h-[86px] w-full rounded-xl" />
-          </>
+          <TextListSkeleton label="Loading publications" />
         )}
-        {loaded && publications.length === 0 && (
+        {loaded && !failed && publications.length === 0 && (
           <p className="py-8 text-center text-sm text-muted-foreground">
             No {activeTab === 'article' ? 'articles' : 'shorts'} yet.
           </p>
         )}
       </div>
 
-      {hasMore && <div ref={sentinelRef} aria-hidden className="h-px" />}
+      {hasMore && <div ref={sentinelRef} aria-hidden className="h-px [overflow-anchor:none]" />}
       {loaded && isLoading && (
-        <div className="flex justify-center py-6 text-muted-foreground">
+        <div className="flex justify-center py-6 text-muted-foreground [overflow-anchor:none]">
           <Loader2 className="h-4 w-4 animate-spin" />
           <span className="sr-only">Loading more publications</span>
         </div>
       )}
       {loaded && hasMore && !isLoading && (
-        <div className="flex justify-center py-6">
-          <button
+        <div className="flex flex-col items-center gap-2 py-6 [overflow-anchor:none]">
+          {failed && <p role="alert" className="text-sm text-destructive">Could not load these publications.</p>}
+          <Button
             type="button"
             onClick={() => loadMore(activeTab)}
-            className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+            variant="outline"
           >
-            Show more
-          </button>
+            {failed ? 'Try again' : 'Show more'}
+          </Button>
         </div>
       )}
     </div>

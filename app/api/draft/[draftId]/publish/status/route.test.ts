@@ -16,7 +16,7 @@ import { GET } from './route'
 
 const request = () => new NextRequest('https://memorioso.test/api/draft/draft/publish/status')
 const context = { params: Promise.resolve({ draftId: 'draft' }) }
-const pending = { service_challenge_id: 'challenge', authorId: 'author', signal_hash: 'hash', publication_type: 'article', access: 'gated', access_price_usd: '0.10' }
+const pending = { client_reference: "ref", draftId: "draft", userId: 7, draft_version: 1, service_challenge_id: 'challenge', authorId: 'author', signal_hash: 'hash', publication_type: 'article', access: 'gated', access_price_usd: '0.10' }
 
 describe('local-first publication status', () => {
   beforeEach(() => {
@@ -44,16 +44,23 @@ describe('local-first publication status', () => {
   })
 
   it('still reconciles finalization when the webhook is missing and invalidates the feeds after commit', async () => {
-    mocks.status.mockResolvedValue({ state: 'finalized', signalHash: 'hash', publicationId: '42' })
-    const query = vi.fn().mockResolvedValue({ rows: [] })
+    vi.stubEnv('LIBRO_OAUTH_CLIENT_ID', 'memorioso')
+    mocks.status.mockResolvedValue({ state: 'finalized', signalHash: 'hash', publicationId: '42', event: {
+      id: 'event', type: 'publication.finalized', originClientId: 'memorioso', aggregateId: '42',
+      data: { publicationId: '42', clientReference: 'ref', authorId: 'author', signalHash: 'hash' },
+    } })
+    const query = vi.fn(async (sql: string, _params?: unknown[]) => ({
+      rows: sql.includes('processed_libro_events') ? [{}] : sql.includes('SELECT * FROM pending') ? [pending] : [],
+    }))
     const release = vi.fn()
     mocks.connect.mockResolvedValue({ query, release })
     expect(await (await GET(request(), context)).json()).toMatchObject({ state: 'finalized', publicationId: '42' })
-    expect(query.mock.calls[1][1].slice(-2)).toEqual(['gated', '0.10'])
+    expect(query.mock.calls.find(([sql]) => sql.includes('INSERT INTO publication_policies'))?.[1]?.slice(-2)).toEqual(['gated', '0.10'])
     expect(query.mock.calls.at(-1)?.[0]).toBe('COMMIT')
     expect(mocks.revalidate).toHaveBeenCalledWith('latest-publications', { expire: 0 })
     expect(query.mock.invocationCallOrder.at(-1)).toBeLessThan(mocks.revalidate.mock.invocationCallOrder[0])
     expect(release).toHaveBeenCalledOnce()
+    vi.unstubAllEnvs()
   })
 
   it('requires authentication and ownership even for completed drafts', async () => {

@@ -1,6 +1,8 @@
-import { createLibroMcpClient, LibroMcpError } from '@libro/core'
+import { buildGatedTeaser } from '@/lib/access/teaser'
+import { isImportedProof } from '@/lib/publication-status'
+import { assertLibroManifestLocalIntegrity, createLibroMcpClient, isApprovedLibroRegistry, LibroMcpError } from '@libro/core'
 import { createHash } from 'node:crypto'
-import type { LibroPublicationRecord, LibroPublicationSummary } from '@libro/core'
+import type { LibroPublicationRecord, LibroPublicationSummary, LibroRevisionInfo } from '@libro/core'
 import type { PublicationInfo, PublicationRecord, Proof } from '@/types'
 import type { PublicationFeedKind } from '@/lib/publication-kind'
 import { getLibroAccessToken } from './token-store'
@@ -70,8 +72,8 @@ async function recordRequest(name: string, args: Record<string, unknown>): Promi
   }
 }
 
-export function getServicePublication(id: string): Promise<LibroPublicationRecord | null> {
-  return recordRequest('get_publication', { publicationId: id })
+export function getServicePublication(id: string, options?: { includeRevision: boolean }): Promise<LibroPublicationRecord | null> {
+  return recordRequest('get_publication', { publicationId: id, ...options })
 }
 
 export function getServicePublicationBySignal(signalHash: string): Promise<LibroPublicationRecord | null> {
@@ -83,7 +85,15 @@ export function serviceRecordToPublication(value: LibroPublicationRecord): Publi
 }
 
 export function serviceRecordProof(value: LibroPublicationRecord): Proof {
-  return value.proof as Proof
+  const proof = value.proof as Proof
+  if (!isImportedProof(proof)) return proof
+  const manifest = assertLibroManifestLocalIntegrity({ ...proof.manifest, publication: value.signal })
+  const registration = manifest.registration
+  if (registration.signal_hash !== value.signalHash ||
+      !isApprovedLibroRegistry(registration.chain_id, registration.registry_address)) {
+    throw new LibroServiceUnavailableError('Imported proof does not match the registered publication')
+  }
+  return { ...proof, manifest }
 }
 
 export async function listServicePublications(input: {
@@ -91,6 +101,8 @@ export async function listServicePublications(input: {
   offset: number
   authorId?: string
   kind: PublicationFeedKind
+  includeVersions?: boolean
+  publicationIds?: string[]
 }): Promise<LibroPublicationSummary[]> {
   const value = config()
   return toolRequest('list_publications', { ...input, originClientId: value.clientId }, value.authorization)
@@ -108,9 +120,11 @@ export function serviceSummaryToPublicationInfo(summary: LibroPublicationSummary
     author_name_libro: summary.authorName,
     publication_title: summary.title,
     publication_subtitle: summary.subtitle,
-    publication_excerpt: summary.excerpt,
+    publication_excerpt: access === 'gated' ? buildGatedTeaser(summary.excerpt.replace(/&/g, '&amp;').replace(/</g, '&lt;')) : summary.excerpt,
     access,
-    authorship_label: summary.authorshipClass === 'agent' ? 'Human-authorized agent' : 'Signed by a human',
+    authorship_label: summary.legacyProof
+      ? 'Legacy signature'
+      : summary.authorshipClass === 'agent' ? 'Human-authorized agent' : 'Signed by a human',
     publication_type: summary.publicationType,
   }
 }
@@ -130,11 +144,26 @@ export async function createServiceHumanPublication(input: {
 export async function getServiceHumanPublicationStatus(input: {
   userId: number
   challengeId: string
-}): Promise<{ state: string; signalHash: string; publicationId: string | null; transactionHash: string | null }> {
+}): Promise<{
+  state: string
+  signalHash: string
+  publicationId: string | null
+  transactionHash: string | null
+  signingUrl?: string
+  event?: import('./project-event').LibroEvent
+}> {
   return serviceUserRequest(input.userId, undefined, 'publication_status', { challengeId: input.challengeId })
 }
 
 export async function serviceUserRequest<T>(userId: number, scope: string | undefined, name: string, args: Record<string, unknown> = {}): Promise<T> {
   const token = await getLibroAccessToken(userId, scope)
   return toolRequest<T>(name, args, `Bearer ${token}`)
+}
+
+export function getServicePublicationRevisionStatus(publicationId: string): Promise<LibroRevisionInfo> {
+  return toolRequest('get_publication_revision_status', { publicationId })
+}
+
+export function getServicePublicationVersions(publicationId: string): Promise<{ versions: Array<{ publicationId: string; revisionNumber: number; publicationDate: string; publicationType: 'article' | 'short'; authorshipClass: 'human' | 'agent' }> }> {
+  return toolRequest('get_publication_versions', { publicationId })
 }

@@ -4,11 +4,12 @@
 
 import { TextListCard } from '@/components/TextListCard'
 import { RelativeTime } from '@/components/RelativeTime'
-import { publicationPath } from '@/lib/publication-kind'
+import { publicationPath } from '@/lib/publication-path'
 import { type PublicationInfo } from '@/types'
 
-export const PublicationCard = ({ publication }: { publication: PublicationInfo }) => (
+export const PublicationCard = ({ publication, eager }: { publication: PublicationInfo; eager?: boolean }) => (
   <TextListCard
+    prefetch={publication.access === 'public' ? (eager ? 'visible' : 'intent') : false}
     href={publicationPath(publication.publication_type, publication.id)}
     title={publication.publication_title}
     excerpt={publication.publication_excerpt}
@@ -16,7 +17,7 @@ export const PublicationCard = ({ publication }: { publication: PublicationInfo 
     authorshipLabel={publication.authorship_label}
     metaText={
       <>
-        {publication.author_name_libro} · <RelativeTime date={publication.publication_date} />
+        <span className="font-medium text-foreground">{publication.author_name_libro}</span> · <RelativeTime date={publication.publication_date} />
       </>
     }
   />

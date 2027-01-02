@@ -145,7 +145,7 @@ export const YourDraftsButton = () => {
       }}
     >
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" className="min-w-0 justify-start px-3">
+        <Button variant="ghost" className="min-w-0 justify-start px-3">
           <Files className="h-4 w-4 shrink-0" />
           <span className="truncate">Your drafts</span>
           <ChevronDown className="ml-auto h-3.5 w-3.5 shrink-0 text-muted-foreground" />

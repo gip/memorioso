@@ -22,23 +22,23 @@ export const CodeCard = ({ code, filename }: { code: string; filename: string })
   }
 
   return (
-    <div className="mt-4 overflow-hidden rounded-lg border border-zinc-200">
-      <div className="flex items-center justify-between gap-3 bg-zinc-50 px-3 py-2">
+    <div className="mt-4 overflow-hidden rounded-lg border border-border">
+      <div className="flex items-center justify-between gap-3 bg-muted/50 px-3 py-2">
         <button
           type="button"
           onClick={() => setOpen(!open)}
           aria-expanded={open}
-          className="flex min-w-0 items-center gap-2 text-[13px] text-zinc-600 transition-colors hover:text-foreground"
+          className="flex min-w-0 items-center gap-2 text-sm text-foreground transition-colors hover:text-foreground"
         >
           <ChevronDown className={`h-3.5 w-3.5 shrink-0 transition-transform ${open ? '' : '-rotate-90'}`} />
           <span className="truncate font-mono">{filename}</span>
-          <span className="shrink-0 text-zinc-400">{lines} lines</span>
+          <span className="shrink-0 text-muted-foreground">{lines} lines</span>
         </button>
         <div className="flex shrink-0 items-center gap-3">
           <button
             type="button"
             onClick={download}
-            className="inline-flex shrink-0 items-center gap-1.5 text-[13px] text-zinc-500 transition-colors hover:text-blurple"
+            className="inline-flex shrink-0 items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-blurple"
           >
             <Download className="h-3.5 w-3.5" />
             Download
@@ -50,7 +50,7 @@ export const CodeCard = ({ code, filename }: { code: string; filename: string })
               setCopied(true)
               setTimeout(() => setCopied(false), 1500)
             }}
-            className="inline-flex shrink-0 items-center gap-1.5 text-[13px] text-zinc-500 transition-colors hover:text-blurple"
+            className="inline-flex shrink-0 items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-blurple"
           >
             {copied ? <Check className="h-3.5 w-3.5 text-blurple" /> : <Copy className="h-3.5 w-3.5" />}
             {copied ? 'Copied' : 'Copy'}
@@ -58,7 +58,7 @@ export const CodeCard = ({ code, filename }: { code: string; filename: string })
         </div>
       </div>
       {open && (
-        <pre className="max-h-[26rem] overflow-auto border-t border-zinc-200 bg-white px-3 py-3 font-mono text-[12px] leading-[1.6] text-zinc-800">
+        <pre className="max-h-[26rem] overflow-auto border-t border-border bg-background px-3 py-3 font-mono text-xs leading-[1.6] text-foreground">
           <code>{code}</code>
         </pre>
       )}

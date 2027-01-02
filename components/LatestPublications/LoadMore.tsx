@@ -7,6 +7,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { type PublicationInfo } from '@/types'
 import { type PublicationFeedKind } from '@/lib/publication-kind'
 import { FeedExhausted, PublicationCard } from './PublicationCard'
@@ -28,6 +29,7 @@ export const LatestPublicationsLoadMore = ({ pageSize, type, initialOffset }: Lo
   const [publications, setPublications] = useState<PublicationInfo[]>([])
   const [hasMore, setHasMore] = useState(true)
   const [isLoading, setIsLoading] = useState(false)
+  const [failed, setFailed] = useState(false)
   const [isArmed, setIsArmed] = useState(false)
   const sentinelRef = useRef<HTMLDivElement | null>(null)
   // Guards against a second fetch for the same page while one is in flight.
@@ -38,6 +40,7 @@ export const LatestPublicationsLoadMore = ({ pageSize, type, initialOffset }: Lo
     if (isFetchingRef.current) return
     isFetchingRef.current = true
     setIsLoading(true)
+    setFailed(false)
     try {
       const raw = await fetch(
         `/api/publications/latest?limit=${pageSize}&offset=${offsetRef.current}&type=${type}`
@@ -48,11 +51,11 @@ export const LatestPublicationsLoadMore = ({ pageSize, type, initialOffset }: Lo
         setPublications(previous => [...previous, ...response.publications!])
         setHasMore(response.hasMore === true)
       } else {
-        setHasMore(false)
+        setFailed(true)
       }
     } catch (error) {
       console.error('Failed to fetch latest publications:', error)
-      setHasMore(false)
+      setFailed(true)
     } finally {
       isFetchingRef.current = false
       setIsLoading(false)
@@ -75,7 +78,7 @@ export const LatestPublicationsLoadMore = ({ pageSize, type, initialOffset }: Lo
   // Pull the next page in slightly before the sentinel reaches the viewport.
   useEffect(() => {
     const sentinel = sentinelRef.current
-    if (!sentinel || !hasMore || !isArmed) return
+    if (!sentinel || !hasMore || !isArmed || failed) return
 
     const observer = new IntersectionObserver(
       entries => {
@@ -87,34 +90,35 @@ export const LatestPublicationsLoadMore = ({ pageSize, type, initialOffset }: Lo
     )
     observer.observe(sentinel)
     return () => observer.disconnect()
-  }, [hasMore, isArmed, loadMore, publications.length])
+  }, [failed, hasMore, isArmed, loadMore, publications.length])
 
   return (
     <>
       {publications.length > 0 && (
-        <div className="mt-3 space-y-3 text-left">
+        <div className="text-left">
           {publications.map(publication => (
             <PublicationCard key={publication.id} publication={publication} />
           ))}
         </div>
       )}
-      {hasMore && <div ref={sentinelRef} aria-hidden className="h-px" />}
+      {hasMore && <div ref={sentinelRef} aria-hidden className="h-px [overflow-anchor:none]" />}
       {isLoading && (
-        <div className="flex justify-center py-6 text-muted-foreground">
+        <div className="flex justify-center py-6 text-muted-foreground [overflow-anchor:none]">
           <Loader2 className="h-4 w-4 animate-spin" />
           <span className="sr-only">Loading more publications</span>
         </div>
       )}
       {/* Keeps a click path to the rest when the list is too short to scroll. */}
       {hasMore && !isLoading && (
-        <div className="flex justify-center py-6">
-          <button
+        <div className="flex flex-col items-center gap-2 py-6 [overflow-anchor:none]">
+          {failed && <p role="alert" className="text-sm text-destructive">Could not load more publications.</p>}
+          <Button
             type="button"
             onClick={loadMore}
-            className="text-sm text-muted-foreground transition-colors hover:text-foreground"
+            variant="outline"
           >
-            Show more
-          </button>
+            {failed ? 'Try again' : 'Show more'}
+          </Button>
         </div>
       )}
       {!hasMore && <FeedExhausted />}

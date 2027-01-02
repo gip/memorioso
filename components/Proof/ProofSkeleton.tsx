@@ -21,8 +21,8 @@ export const ProofSkeleton = () => (
       <Skeleton className="h-3.5 w-4/5 max-w-sm" />
     </div>
 
-    <div className="mt-7 border-t border-zinc-100 pt-1">
-      <dl className="divide-y divide-zinc-100">
+    <div className="mt-7 border-t border-border pt-1">
+      <dl className="divide-y divide-border">
         <FactRowSkeleton />
         <FactRowSkeleton />
         <FactRowSkeleton />

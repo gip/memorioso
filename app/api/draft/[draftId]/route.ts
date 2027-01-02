@@ -21,7 +21,17 @@ export async function GET(req: NextRequest, context: { params: Promise<{ draftId
 
   try {
     const draftResult = await client.query(
-      `SELECT d.*, d.publication_type AS "publicationType", a.name as author_name
+      `SELECT d.*, d.publication_type AS "publicationType", d.previous_publication_id::text AS "previousPublicationId", a.name as author_name,
+         (SELECT CASE WHEN p.acknowledged_at IS NULL THEN p.service_challenge_id END
+          FROM pending_libro_publications p
+          WHERE p."draftId" = d.id AND p."userId" = d."userId"
+          ORDER BY p.created_at DESC LIMIT 1) AS pending_service,
+         (SELECT json_build_object('registrationId', r.id, 'userOpHash', r.user_op_hash,
+                                   'transactionHash', r.transaction_hash)
+          FROM libro_publish_registrations r
+          WHERE r."draftId" = d.id AND r."userId" = d."userId" AND r.finalized_at IS NULL
+            AND (r.transaction_hash IS NOT NULL OR r.user_op_hash IS NOT NULL)
+          ORDER BY r.created_at DESC LIMIT 1) AS pending_local
        FROM drafts d 
        LEFT JOIN authors a ON d."authorId" = a.id 
        WHERE d."userId" = $1 AND d.id = $2 AND d.status = $3`,
@@ -34,7 +44,10 @@ export async function GET(req: NextRequest, context: { params: Promise<{ draftId
 
     const draft = draftResult.rows[0];
 
-    return NextResponse.json({ success: true, data: draft });
+    const { pending_service, pending_local, ...data } = draft;
+    const recovery = process.env.LIBRO_SERVICE_WRITES_ENABLED === '1'
+      ? (pending_service ? { service: true, challengeId: pending_service } : null) : pending_local;
+    return NextResponse.json({ success: true, data, recovery }, { headers: { 'Cache-Control': 'private, no-store' } });
   } finally {
     client.release();
   }
@@ -76,6 +89,8 @@ export async function PUT(req: NextRequest, context: { params: Promise<{ draftId
   const client = await pool.connect();
 
   try {
+    const attached = (await client.query('SELECT "authorId", previous_publication_id FROM drafts WHERE id = $1 AND "userId" = $2', [id, authenticatedUser.id])).rows[0];
+    if (attached?.previous_publication_id && (normalizedAuthorId !== attached.authorId || body.previousPublicationId != null && String(body.previousPublicationId) !== String(attached.previous_publication_id))) return NextResponse.json({ message: 'Revision author and predecessor cannot change' }, { status: 400 });
     if (normalizedAuthorId) {
       const authorResult = await client.query(
         'SELECT id FROM authors WHERE id::text = $1 AND "userId" = $2',
@@ -110,7 +125,7 @@ export async function PUT(req: NextRequest, context: { params: Promise<{ draftId
        SET title = $1, subtitle = $2, content = $3, ciphertext = $4, encryption = $5,
            history = $6, "authorId" = $7, access = COALESCE($11, access)
        WHERE id = $8 AND "userId" = $9 AND status = $10
-       RETURNING *, publication_type AS "publicationType"`,
+       RETURNING *, publication_type AS "publicationType", previous_publication_id::text AS "previousPublicationId"`,
       [
         columns.title,
         columns.subtitle,

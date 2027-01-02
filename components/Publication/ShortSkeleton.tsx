@@ -20,7 +20,7 @@ export const ShortSkeleton = () => (
         lineClassName="h-6 sm:h-7"
       />
 
-      <div className="mt-8 border-t border-zinc-100 pt-5">
+      <div className="mt-8 border-t border-border pt-5">
         <Skeleton className="h-3 w-40" />
       </div>
 

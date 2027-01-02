@@ -2,7 +2,7 @@ import type { IDKitSessionConfig, IDKitResultSession } from '@worldcoin/idkit'
 
 export type MobileOperation =
   | { kind: 'login' | 'identity'; handle: string; intent: 'login' | 'signup'; destination?: string }
-  | { kind: 'signing' | 'agent-signing' | 'handle-signing'; capability: string; publication?: { draftId: string; kind: 'article' | 'short' } }
+  | { kind: 'signing' | 'agent-signing' | 'handle-signing'; capability: string; local?: boolean; publication?: { draftId: string; kind: 'article' | 'short' } }
   | { kind: 'draft'; draftId: string; challengeId: string; publicationKind: 'article' | 'short' }
 
 export type MobileFlow = {
@@ -16,7 +16,7 @@ export type MobileFlow = {
   operation: MobileOperation
   connectorURI?: string
   result?: IDKitResultSession
-  prepared?: { registrationId: string; transactionHash?: string; publicationId?: string }
+  prepared?: { registrationId: string; userOpHash?: string; transactionHash?: string; publicationId?: string }
   completed?: { message: string; destination?: string }
 }
 

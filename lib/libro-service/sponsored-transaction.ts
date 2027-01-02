@@ -1,11 +1,12 @@
 import { MiniKit } from '@worldcoin/minikit-js'
 import { CommandUnavailableError } from '@worldcoin/minikit-js/commands'
+import { isNativeLibroTransactionAvailable } from '@/lib/libro/client'
 
 export async function sendSponsoredWorldTransaction(transaction: {
   chainId: number
   transactions: Array<{ to: string; data: string; value: string }>
 }): Promise<string | null> {
-  if (!MiniKit.isInstalled()) return null
+  if (!isNativeLibroTransactionAvailable()) return null
   try {
     const sent = await MiniKit.sendTransaction(transaction)
     if (sent.executedWith !== 'minikit') throw new Error('Unexpected wallet submission; check its status before retrying')

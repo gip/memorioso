@@ -1,7 +1,5 @@
 'use client'
 
-import { WorldIdSessionWidget } from '@/components/WorldIdSessionWidget'
-
 import {
   createContext,
   ReactNode,
@@ -12,17 +10,12 @@ import {
   useRef,
   useState,
 } from 'react'
+import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
-import {
-  CredentialRequest,
-  any as anyCredential,
-  type ConstraintNode,
-  type IDKitResultSession,
-  type RpContext,
-} from '@worldcoin/idkit'
+import type { IDKitResultSession, RpContext } from '@worldcoin/idkit'
 import { clearMobileFlows, pruneMobileFlows } from '@/lib/world-id/mobile-store'
 import type { WorldIdSessionResponse, WorldIdSessionUser } from '@/lib/auth-types'
-import { isWorldIdSessionId, WORLD_ID_LOGIN_CREDENTIALS } from '@/lib/world-id/constants'
+import { isWorldIdSessionId } from '@/lib/world-id/constants'
 import { normalizeUserHandle } from '@/lib/handle'
 import { WorldIdLoginDialog } from '@/components/WorldIdLoginDialog'
 
@@ -60,9 +53,10 @@ export function isInWorldApp(): boolean {
   return typeof window !== 'undefined' && Boolean((window as WorldAppWindow).WorldApp)
 }
 
-function createWorldIdLoginConstraints(): ConstraintNode {
-  return anyCredential(...WORLD_ID_LOGIN_CREDENTIALS.map((credential) => CredentialRequest(credential)))
-}
+// Libro redirects for sign-in. Only the legacy login flow needs the local SDK.
+const WorldIdLoginWidget = dynamic(() =>
+  import('@/components/WorldIdSessionWidget').then(module => module.WorldIdLoginWidget)
+)
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
@@ -144,8 +138,6 @@ export function WorldIdAuthProvider({ children }: { children: ReactNode }) {
   const [isWorldAppLoginPending, setIsWorldAppLoginPending] = useState(false)
   const [libroAuthEnabled, setLibroAuthEnabled] = useState(false)
   const cachedLoginContextRef = useRef<WorldIdLoginContext | null>(null)
-
-  const loginConstraints = useMemo<ConstraintNode>(() => createWorldIdLoginConstraints(), [])
 
   const refreshSession = useCallback(async () => {
     setStatus('loading')
@@ -315,7 +307,7 @@ export function WorldIdAuthProvider({ children }: { children: ReactNode }) {
       method: 'POST',
     })
     if (!response.ok) {
-      throw new Error('Failed to log out')
+      throw new Error('Could not sign out')
     }
     setUser(null)
     setStatus('unauthenticated')
@@ -349,7 +341,7 @@ export function WorldIdAuthProvider({ children }: { children: ReactNode }) {
         error={error}
       />
       {activeContext && (
-        <WorldIdSessionWidget
+        <WorldIdLoginWidget
           mobileOperation={{ kind: 'login', handle: pendingLogin?.handle ?? '', intent: pendingLogin?.intent ?? 'login' }}
           key={activeContext.rpContext.nonce}
           open={isOpen}
@@ -363,7 +355,6 @@ export function WorldIdAuthProvider({ children }: { children: ReactNode }) {
           rp_context={activeContext.rpContext}
           environment={activeContext.environment}
           existing_session_id={activeContext.existingSessionId || undefined}
-          constraints={loginConstraints}
           polling={{ interval: 1000, timeout: 120_000 }}
           handleVerify={handleVerify}
           onError={(errorCode) => {

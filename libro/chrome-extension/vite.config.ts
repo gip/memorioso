@@ -1,3 +1,4 @@
+import { requireRegistryPair } from '../core/src/registry-config'
 import { readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
@@ -35,8 +36,9 @@ function extensionManifest(apiOrigin: string, outputDirectory: string, stage: bo
   }
 }
 
-export default defineConfig(async ({ mode }) => {
+export default defineConfig(async ({ mode, command }) => {
   const env = loadEnv(mode, import.meta.dirname, '')
+  if (command === 'build') requireRegistryPair(env)
   const stage = mode === 'stage'
   const apiOrigin = env.VITE_MEMORIOSO_APP_URL || (stage ? STAGE_API_ORIGIN : PRODUCTION_API_ORIGIN)
   const outputDirectory = resolve(import.meta.dirname, stage ? 'dist-stage' : 'dist')
@@ -47,6 +49,9 @@ export default defineConfig(async ({ mode }) => {
     root: import.meta.dirname,
     publicDir: resolve(import.meta.dirname, 'public'),
     define: {
+      'process.env.NEXT_PUBLIC_LIBRO_V1_REGISTRY_ADDRESS': JSON.stringify(env.NEXT_PUBLIC_LIBRO_V1_REGISTRY_ADDRESS || process.env.NEXT_PUBLIC_LIBRO_V1_REGISTRY_ADDRESS || ''),
+      'process.env.NEXT_PUBLIC_LIBRO_REGISTRY_ADDRESS': JSON.stringify(env.NEXT_PUBLIC_LIBRO_REGISTRY_ADDRESS || process.env.NEXT_PUBLIC_LIBRO_REGISTRY_ADDRESS || ''),
+      'process.env.NEXT_PUBLIC_LIBRO_V2_REGISTRY_ADDRESS': JSON.stringify(env.NEXT_PUBLIC_LIBRO_V2_REGISTRY_ADDRESS || process.env.NEXT_PUBLIC_LIBRO_V2_REGISTRY_ADDRESS || ''),
       'import.meta.env.VITE_MEMORIOSO_APP_URL': JSON.stringify(apiOrigin),
     },
     plugins: [extensionManifest(apiOrigin, outputDirectory, stage, packageJson.version)],

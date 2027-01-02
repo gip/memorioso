@@ -1,5 +1,5 @@
-import { Skeleton } from "@/components/ui/skeleton"
 import { TextListCard } from '@/components/TextListCard'
+import { TextListSkeleton } from '@/components/TextListCard/Skeleton'
 import { extractReadableText } from '@libro/core'
 
 export type FeedItemD = {
@@ -13,22 +13,15 @@ export type FeedItemD = {
     publicationType?: 'short' | 'article';
 }
 
-const FeedItemLoading = () => (
-  <div className="rounded-xl border bg-card px-4 py-3.5 shadow-sm">
-    <Skeleton className="h-4 w-[250px]" />
-    <Skeleton className="mt-2 h-3 w-[120px]" />
-  </div>
-)
-
 export const FeedItem = ({ item }: { item: FeedItemD | null }) => {
   if (!item) {
-    return <FeedItemLoading />
+    return <TextListSkeleton rows={1} label="Loading draft" />
   }
 
   return (
     <TextListCard
       href={`/d/${item.id}`}
-      title={item.publicationType === 'short' ? '' : item.title || '<No Title>'}
+      title={item.publicationType === 'short' ? '' : item.title || 'Untitled article'}
       excerpt={item.publicationType === 'short' ? extractReadableText(item.content.html) : undefined}
       subtitle={item.subtitle}
       signed={false}

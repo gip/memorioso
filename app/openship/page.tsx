@@ -56,14 +56,14 @@ const HumanView = () => {
           An unfamiliar agent should first fetch{' '}
           <a
             href="/.well-known/openship.json"
-            className="underline decoration-zinc-300 underline-offset-4 transition-colors hover:text-blurple"
+            className="underline decoration-border underline-offset-4 transition-colors hover:text-blurple"
           >
             discovery
           </a>{' '}
           and then fetch and read{' '}
           <a
             href={OPENSHIP_ENDPOINTS.skill}
-            className="underline decoration-zinc-300 underline-offset-4 transition-colors hover:text-blurple"
+            className="underline decoration-border underline-offset-4 transition-colors hover:text-blurple"
           >
             agent.skill
           </a>{' '}
@@ -73,7 +73,7 @@ const HumanView = () => {
 
       <section className="rounded-xl border bg-muted/30 p-3.5 sm:p-4" aria-label="This build">
         <p className="text-xs font-medium text-foreground">This build</p>
-        <dl className="mt-2 space-y-1 text-[11px] text-muted-foreground sm:text-xs">
+        <dl className="mt-2 space-y-1 text-xs text-muted-foreground sm:text-xs">
           {commit ? (
             <div className="flex gap-2">
               <dt className="w-20 shrink-0">Commit</dt>
@@ -152,13 +152,13 @@ const AgentView = () => (
       This is what an agent reads. It is served verbatim at{' '}
       <a
         href="/openship/agent.txt"
-        className="underline decoration-zinc-300 underline-offset-4 transition-colors hover:text-blurple"
+        className="underline decoration-border underline-offset-4 transition-colors hover:text-blurple"
       >
         /openship/agent.txt
       </a>
       .
     </p>
-    <pre className="overflow-x-auto rounded-lg border bg-muted/40 p-3 font-mono text-[11px] leading-relaxed sm:text-xs">
+    <pre className="overflow-x-auto rounded-lg border bg-muted/40 p-3 font-mono text-xs leading-relaxed sm:text-xs">
       {buildOpenshipInstructions(openshipOrigin())}
     </pre>
   </div>
@@ -168,7 +168,7 @@ const Page = () => (
   <main className="py-6 sm:py-10 lg:py-12">
     <div className="max-w-2xl">
       <p className="text-xs font-medium uppercase tracking-[0.16em] text-blurple">OpenShip</p>
-      <h1 className="spectral mt-2 text-3xl font-semibold leading-tight sm:text-4xl">
+      <h1 className="spectral mt-2 text-title font-semibold">
         This site ships its own source.
       </h1>
 

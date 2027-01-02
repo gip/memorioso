@@ -3,6 +3,8 @@ import { Suspense } from 'react'
 import { CanonicalProofPage, canonicalPublicationMetadata } from '@/components/CanonicalPublicationPage'
 import { ProofSkeleton } from '@/components/Proof/ProofSkeleton'
 
+export const prefetch = 'partial'
+
 type Params = Promise<{ publicationId: string }>
 
 export const generateMetadata = async ({ params }: { params: Params }): Promise<Metadata> => {

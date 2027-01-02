@@ -18,6 +18,7 @@ export const Profile = ({ subject }: { subject: string }) => {
   const [name, setName] = useState('')
   const [bio, setBio] = useState('')
   const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState(false)
   const { signOut, signInWithWorldId } = useWorldIdAuth()
 
   const loadAuthor = useCallback(async () => {
@@ -51,6 +52,7 @@ export const Profile = ({ subject }: { subject: string }) => {
       const response = await raw.json()
       if (!raw.ok || !response.success) throw new Error(response.message || 'Failed to save author')
       setAuthor((current) => current ? { ...current, ...response.author } : current)
+      setSaved(true)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Failed to save author')
     } finally {
@@ -66,7 +68,7 @@ export const Profile = ({ subject }: { subject: string }) => {
   return (
     <div className="space-y-6 py-6 sm:py-10">
       <div>
-        <h1 className="text-2xl font-semibold">Profile</h1>
+        <h1 className="spectral text-title font-semibold">Profile</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           This login controls exactly one permanent handle. Your display name and bio remain editable.
         </p>
@@ -85,10 +87,10 @@ export const Profile = ({ subject }: { subject: string }) => {
               <Link href={`/@${author.handle}`}>View <ExternalLink className="h-3.5 w-3.5" /></Link>
             </Button>
           </div>
-          <Input value={name} onChange={(event) => setName(event.target.value.slice(0, 100))} aria-label="Display name" />
-          <Textarea value={bio} onChange={(event) => setBio(event.target.value.slice(0, 2000))} placeholder="Bio (optional)" aria-label="Bio" />
+          <label className="block space-y-1.5 text-sm font-medium"><span>Name</span><Input value={name} onChange={(event) => { setName(event.target.value.slice(0, 100)); setSaved(false) }} /></label>
+          <label className="block space-y-1.5 text-sm font-medium"><span>Bio</span><Textarea value={bio} onChange={(event) => { setBio(event.target.value.slice(0, 2000)); setSaved(false) }} placeholder="Optional" /></label>
           <Button onClick={saveAuthor} disabled={saving || name.trim().length < 3}>
-            {saving ? 'Saving…' : 'Save profile'}
+            {saving ? 'Saving…' : saved ? 'Saved' : 'Save profile'}
           </Button>
         </div>
       ) : (
@@ -105,12 +107,12 @@ export const Profile = ({ subject }: { subject: string }) => {
 
       <div className="rounded-lg border p-4">
         <h2 className="font-medium">World ID</h2>
-        <p className="mt-2 break-all rounded-lg bg-gray-100 px-3 py-2 text-center text-xs">
+        <p className="mt-2 break-all rounded-lg bg-muted px-3 py-2 text-center text-xs">
           {subject}
         </p>
         <p className="mt-2 text-sm text-muted-foreground">
-          This unique ID is the only information we store about you. It is application-specific and
-          cannot be traced.
+          This ID identifies your account here. It is specific to Memorioso and does not reveal who
+          you are.
         </p>
       </div>
     </div>

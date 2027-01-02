@@ -1,5 +1,6 @@
 import {
   extractReadableText,
+  publicationMetadataError,
   hasMeaningfulPublicationBody,
   isPlainTextPublicationHtml,
   MEMORIOSO_SHORT_MAX_LENGTH,
@@ -7,7 +8,9 @@ import {
 } from '@libro/core'
 import type { PublicationContent, PublicationKind, PublicationRecord } from '@/types'
 import { PUBLICATION_SUBTITLE_MAX_LENGTH } from '@/lib/publication-limits'
+import { publicationPath } from './publication-path'
 
+export { publicationPath, publicationContentPath } from './publication-path'
 export const PUBLICATION_KINDS = ['short', 'article'] as const
 export type { PublicationKind }
 export type PublicationFeedKind = PublicationKind | 'all'
@@ -25,14 +28,6 @@ export function getPublicationKind(
   publication: Pick<PublicationRecord, 'publication_title'>
 ): PublicationKind {
   return publicationKindFromTitle(publication.publication_title)
-}
-
-export function publicationPath(kind: PublicationKind, publicationId: string | number): string {
-  return `/${kind}/${publicationId}`
-}
-
-export function publicationContentPath(publicationId: string | number): string {
-  return `/api/publications/${publicationId}/content`
 }
 
 export function publicationProofPath(kind: PublicationKind, publicationId: string | number): string {
@@ -56,15 +51,18 @@ export function validatePublicationForKind(input: {
   subtitle?: unknown
   content: unknown
 }): string | null {
+  const error = publicationMetadataError(input.title, input.subtitle)
   if (input.kind === 'article') {
     if (typeof input.title !== 'string' || !input.title.trim()) return 'Article title is required'
     if (typeof input.subtitle === 'string' && input.subtitle.length > PUBLICATION_SUBTITLE_MAX_LENGTH) {
       return `Article subtitles are limited to ${PUBLICATION_SUBTITLE_MAX_LENGTH} characters`
     }
+    if (error) return error
     if (!hasMeaningfulPublicationBody(input.content)) return 'Article body is required'
     return null
   }
 
+  if (error) return error
   if (typeof input.title === 'string' && input.title.trim()) return 'Shorts cannot have a title'
   if (typeof input.subtitle === 'string' && input.subtitle.trim()) return 'Shorts cannot have a subtitle'
   if (!input.content || typeof input.content !== 'object') return 'Short text is required'

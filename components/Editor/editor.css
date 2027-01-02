@@ -1,10 +1,3 @@
-.editable {
-  font-family: 'Spectral';
-  src: url('/fonts/Spectral-Regular.ttf') format('truetype');
-  font-weight: normal;
-  font-style: normal;
-}
-
 .editor-input {
   border: none !important;
   outline: none !important;
@@ -20,7 +13,7 @@
 }
 
 .ProseMirror p.is-editor-empty:first-child::before {
-  color: #9ca3af;
+  color: hsl(var(--muted-foreground) / 0.6);
   content: attr(data-placeholder);
   float: left;
   height: 0;
@@ -40,7 +33,7 @@
   
 
 .tiptap {
-  :first-child {
+  > :first-child {
     margin-top: 0;
   }
 

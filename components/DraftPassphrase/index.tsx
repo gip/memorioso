@@ -218,7 +218,7 @@ const ChoiceCard = ({ icon, title, note, busy, disabled, onClick, children }: Ch
     <span className="min-w-0 flex-1">
       <span className="flex items-center gap-2">
         <span className="text-sm font-semibold">{title}</span>
-        {note && <span className="text-[11px] uppercase tracking-wide text-muted-foreground">{note}</span>}
+        {note && <span className="text-xs uppercase tracking-wide text-muted-foreground">{note}</span>}
       </span>
       <span className="mt-1 block text-sm text-muted-foreground">{children}</span>
     </span>

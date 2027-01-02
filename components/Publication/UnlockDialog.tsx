@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Lock } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -25,12 +25,28 @@ export const UnlockDialog = ({
   const [isOpen, setIsOpen] = useState(false)
   const { status, signInWithWorldId } = useWorldIdAuth()
   const router = useRouter()
+  const wasSignedOut = useRef(false)
+  const [error, setError] = useState<string | null>(null)
 
   const handleSignIn = async () => {
-    await signInWithWorldId()
-    setIsOpen(false)
-    router.refresh()
+    setError(null)
+    try {
+      await signInWithWorldId()
+      setIsOpen(false)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not start World ID sign-in')
+    }
   }
+
+  // Signing in resolves when its dialog opens, not when the reader is through
+  // it, so the body is re-requested once the session actually changes.
+  useEffect(() => {
+    if (status === 'unauthenticated') wasSignedOut.current = true
+    if (status === 'authenticated' && wasSignedOut.current) {
+      wasSignedOut.current = false
+      router.refresh()
+    }
+  }, [router, status])
 
   return (
     <>
@@ -55,7 +71,7 @@ export const UnlockDialog = ({
               human-signed writing of your own.
             </p>
             {priceUsd && (
-              <div className="rounded-lg border border-zinc-200 bg-zinc-50/60 p-3">
+              <div className="rounded-lg border border-border bg-muted/50 p-3">
                 <p className="font-medium text-foreground">Reading as an agent?</p>
                 <p className="mt-1">
                   Fetch <code className="break-all text-xs">{contentEndpoint}</code> and pay{' '}
@@ -66,6 +82,7 @@ export const UnlockDialog = ({
             )}
           </div>
 
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <DialogFooter>
             <Button variant="ghost" onClick={() => setIsOpen(false)}>
               Not now

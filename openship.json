@@ -119,6 +119,7 @@
     ".claude/**",
     ".env**",
     "libro/service/.env**",
+    "libro/chrome-extension/.env**",
     ".gstack/**",
     ".next/**",
     ".pnpm-store/**",
@@ -325,6 +326,9 @@
       "path": "app/api/libro/agent-document/finalize/route.ts"
     },
     {
+      "path": "app/api/libro/agent-document/prepare/route.test.ts"
+    },
+    {
       "path": "app/api/libro/agent-document/prepare/route.ts"
     },
     {
@@ -340,6 +344,9 @@
       "path": "app/api/libro/agent-registration/[registrationId]/revoke/route.ts"
     },
     {
+      "path": "app/api/libro/agent-registration/[registrationId]/submission/route.ts"
+    },
+    {
       "path": "app/api/libro/agent-registration/route.ts"
     },
     {
@@ -349,7 +356,13 @@
       "path": "app/api/libro/browser/[...path]/route.ts"
     },
     {
+      "path": "app/api/libro/events/route.test.ts"
+    },
+    {
       "path": "app/api/libro/events/route.ts"
+    },
+    {
+      "path": "app/api/libro/handle-claim/route.ts"
     },
     {
       "path": "app/api/libro/oauth/[operation]/route.test.ts"
@@ -368,6 +381,9 @@
     },
     {
       "path": "app/api/publications/[publicationId]/libro-manifest/route.ts"
+    },
+    {
+      "path": "app/api/publications/[publicationId]/revision/route.ts"
     },
     {
       "path": "app/api/publications/latest/route.test.ts"
@@ -437,6 +453,12 @@
     },
     {
       "path": "app/libro/[...flow]/page.tsx"
+    },
+    {
+      "path": "app/libro/page.test.tsx"
+    },
+    {
+      "path": "app/libro/page.tsx"
     },
     {
       "path": "app/not-found.tsx"
@@ -529,7 +551,7 @@
       "path": "components/DeleteDraftDialog/index.tsx"
     },
     {
-      "path": "components/Divider/index.tsx"
+      "path": "components/Draft/EditorSkeleton.tsx"
     },
     {
       "path": "components/Draft/index.test.tsx"
@@ -571,6 +593,9 @@
       "path": "components/HumanSeal/index.tsx"
     },
     {
+      "path": "components/LatestPublications/LoadMore.test.tsx"
+    },
+    {
       "path": "components/LatestPublications/LoadMore.tsx"
     },
     {
@@ -608,6 +633,12 @@
     },
     {
       "path": "components/Openship/index.tsx"
+    },
+    {
+      "path": "components/PageHeader/index.tsx"
+    },
+    {
+      "path": "components/PageSkeleton/index.tsx"
     },
     {
       "path": "components/Profile/index.tsx"
@@ -649,7 +680,13 @@
       "path": "components/Publication/UnlockDialog.tsx"
     },
     {
+      "path": "components/Publication/index.test.tsx"
+    },
+    {
       "path": "components/Publication/index.tsx"
+    },
+    {
+      "path": "components/Publication/prose-class.ts"
     },
     {
       "path": "components/Publication/prose.tsx"
@@ -659,6 +696,9 @@
     },
     {
       "path": "components/PublicationNotFound/index.tsx"
+    },
+    {
+      "path": "components/PublicationRevisions/index.tsx"
     },
     {
       "path": "components/PublicationTimestamp/index.tsx"
@@ -679,7 +719,19 @@
       "path": "components/SiteChrome/index.tsx"
     },
     {
+      "path": "components/TextListCard/PublicationLink.tsx"
+    },
+    {
+      "path": "components/TextListCard/Skeleton.tsx"
+    },
+    {
       "path": "components/TextListCard/index.tsx"
+    },
+    {
+      "path": "components/ThemeToggle/index.test.tsx"
+    },
+    {
+      "path": "components/ThemeToggle/index.tsx"
     },
     {
       "path": "components/VerifiedChip/index.tsx"
@@ -698,6 +750,9 @@
     },
     {
       "path": "components/WorldIdSessionWidget.tsx"
+    },
+    {
+      "path": "components/WorldWalletProvider.tsx"
     },
     {
       "path": "components/YourDraftsButton/index.tsx"
@@ -752,6 +807,9 @@
     },
     {
       "path": "lib/access/draft-access.ts"
+    },
+    {
+      "path": "lib/access/grants.test.ts"
     },
     {
       "path": "lib/access/grants.ts"
@@ -859,6 +917,18 @@
       "path": "lib/db/migrations/024_remove_openship_changes.sql"
     },
     {
+      "path": "lib/db/migrations/025_publication_revisions.sql"
+    },
+    {
+      "path": "lib/db/migrations/026_revision_compatibility.sql"
+    },
+    {
+      "path": "lib/db/migrations/027_publication_recovery.sql"
+    },
+    {
+      "path": "lib/db/migrations/028_handle_wallet_submission.sql"
+    },
+    {
       "path": "lib/db/objects.test.ts"
     },
     {
@@ -937,6 +1007,9 @@
       "path": "lib/libro-service/cutover.ts"
     },
     {
+      "path": "lib/libro-service/feed-label.test.ts"
+    },
+    {
       "path": "lib/libro-service/oauth-metadata.test.ts"
     },
     {
@@ -944,6 +1017,9 @@
     },
     {
       "path": "lib/libro-service/oauth-state.ts"
+    },
+    {
+      "path": "lib/libro-service/project-event.ts"
     },
     {
       "path": "lib/libro-service/sponsored-transaction.test.ts"
@@ -959,6 +1035,9 @@
     },
     {
       "path": "lib/libro-service/wallet-receipt.ts"
+    },
+    {
+      "path": "lib/libro-service/wallet-submission.ts"
     },
     {
       "path": "lib/libro/__tests__/client.test.ts"
@@ -998,6 +1077,9 @@
     },
     {
       "path": "lib/libro/finalize-client.ts"
+    },
+    {
+      "path": "lib/libro/handle-claim.ts"
     },
     {
       "path": "lib/libro/inline.ts"
@@ -1054,6 +1136,12 @@
       "path": "lib/publication-limits.ts"
     },
     {
+      "path": "lib/publication-path.ts"
+    },
+    {
+      "path": "lib/publication-revisions.ts"
+    },
+    {
       "path": "lib/publication-status.ts"
     },
     {
@@ -1061,6 +1149,9 @@
     },
     {
       "path": "lib/publish-validation.ts"
+    },
+    {
+      "path": "lib/theme.ts"
     },
     {
       "path": "lib/time.test.ts"
@@ -1210,6 +1301,12 @@
       "path": "libro/chrome-extension/src/retry.ts"
     },
     {
+      "path": "libro/chrome-extension/src/revision-status.test.ts"
+    },
+    {
+      "path": "libro/chrome-extension/src/revision-status.ts"
+    },
+    {
       "path": "libro/chrome-extension/src/rpc-settings.test.ts"
     },
     {
@@ -1267,10 +1364,22 @@
       "path": "libro/contracts/foundry.toml"
     },
     {
+      "path": "libro/contracts/script/DeployV2.s.sol"
+    },
+    {
       "path": "libro/contracts/src/LibroRegistry.sol"
     },
     {
+      "path": "libro/contracts/src/LibroRegistryV2.sol"
+    },
+    {
       "path": "libro/contracts/test/LibroRegistry.t.sol"
+    },
+    {
+      "path": "libro/contracts/test/LibroRegistryV2.t.sol"
+    },
+    {
+      "path": "libro/core/fixtures/publication-v2-vectors.json"
     },
     {
       "path": "libro/core/package.json"
@@ -1292,6 +1401,18 @@
     },
     {
       "path": "libro/core/src/mcp-client.ts"
+    },
+    {
+      "path": "libro/core/src/registry-config.ts"
+    },
+    {
+      "path": "libro/core/src/v2-abi.ts"
+    },
+    {
+      "path": "libro/core/src/v2.test.ts"
+    },
+    {
+      "path": "libro/core/src/v2.ts"
     },
     {
       "path": "libro/core/src/verify-chain.test.ts"
@@ -1330,7 +1451,22 @@
       "path": "libro/service/db/migrations/004_publication_feed_excerpt.sql"
     },
     {
+      "path": "libro/service/db/migrations/005_publication_revisions.sql"
+    },
+    {
+      "path": "libro/service/db/migrations/006_revision_compatibility.sql"
+    },
+    {
+      "path": "libro/service/db/migrations/007_publication_recovery.sql"
+    },
+    {
+      "path": "libro/service/db/migrations/008_handle_wallet_submission.sql"
+    },
+    {
       "path": "libro/service/db/schema.sql"
+    },
+    {
+      "path": "libro/service/lib/agent-documents.test.ts"
     },
     {
       "path": "libro/service/lib/agent-documents.ts"
@@ -1366,6 +1502,9 @@
       "path": "libro/service/lib/errors.ts"
     },
     {
+      "path": "libro/service/lib/events.test.ts"
+    },
+    {
       "path": "libro/service/lib/events.ts"
     },
     {
@@ -1379,6 +1518,9 @@
     },
     {
       "path": "libro/service/lib/human-publications.ts"
+    },
+    {
+      "path": "libro/service/lib/human-signing.test.ts"
     },
     {
       "path": "libro/service/lib/human-signing.ts"
@@ -1520,6 +1662,12 @@
     },
     {
       "path": "libro/service/lib/publications.ts"
+    },
+    {
+      "path": "libro/service/lib/revisions.test.ts"
+    },
+    {
+      "path": "libro/service/lib/revisions.ts"
     },
     {
       "path": "libro/service/lib/service-auth.ts"

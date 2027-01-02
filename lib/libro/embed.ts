@@ -3,7 +3,7 @@ import {
   LIBRO_EMBED_SCHEMA_V1,
   LIBRO_AGENT_SIGNED_CLAIM,
   LIBRO_HUMAN_SIGNED_CLAIM,
-  LIBRO_V1_REGISTRY_ADDRESS,
+  configuredLibroRegistries,
   LIBRO_WORLD_CHAIN_ID,
   assertLibroManifestLocalIntegrity,
   canonicalPublicationSignal,
@@ -19,7 +19,7 @@ import {
   serializeManifestForHtml,
   type LibroEmbedManifestV1,
 } from '@libro/core'
-import { isLibroAgentProof, isLibroRegisteredProof } from '@/lib/publication-status'
+import { isImportedProof, isLibroAgentProof, isLibroRegisteredProof } from '@/lib/publication-status'
 import type { Proof, PublicationRecord } from '@/types'
 import { publicationPathFor } from '@/lib/publication-kind'
 
@@ -59,6 +59,12 @@ export function buildLibroEmbedManifest(
   proof: Proof | null | undefined,
   publicationId?: string
 ): LibroEmbedManifestV1 {
+  if (isImportedProof(proof)) {
+    const { version: _version, ...payload } = publication
+    const { schema, claim, registration } = proof.manifest
+    // Recompute the commitment from the actual record and use only local source URLs.
+    return validateManifest({ schema, claim, registration, publication: parseLibroPublication(payload) }, publication, publicationId)
+  }
   const isHuman = isLibroRegisteredProof(proof)
   const isAgent = isLibroAgentProof(proof)
   if (!isHuman && !isAgent) throw new LibroEmbedUnavailableError('Publication does not have a Libro registration')
@@ -110,6 +116,10 @@ export function buildLibroEmbedManifest(
     },
   }
 
+  return validateManifest(manifest, publication, publicationId)
+}
+
+function validateManifest(manifest: LibroEmbedManifestV1, publication: PublicationRecord, publicationId?: string) {
   const appUrl = normalizeAppUrl()
   if (appUrl && publicationId) {
     const publicationUrl = `${appUrl}${publicationPathFor(publication, publicationId)}`
@@ -132,7 +142,7 @@ export function buildLibroEmbedManifest(
       `Publication uses an unsupported Libro registry: ` +
       `publication registry (chain_id=${validated.registration.chain_id}, ` +
       `registry_address=${validated.registration.registry_address}) does not match ` +
-      `approved registry (chain_id=${LIBRO_WORLD_CHAIN_ID}, registry_address=${LIBRO_V1_REGISTRY_ADDRESS})`
+      `approved registry (chain_id=${LIBRO_WORLD_CHAIN_ID}, registry_address=${Object.values(configuredLibroRegistries()).filter(address => !/^0x0{40}$/i.test(address)).join(", ")})`
     )
   }
 

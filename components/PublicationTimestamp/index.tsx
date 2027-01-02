@@ -1,7 +1,13 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { fmtDate, type PublicationDateStyle } from '@/lib/time'
+import { fmtDate, fmtShortDate, type PublicationDateStyle } from '@/lib/time'
+
+type TimestampStyle = PublicationDateStyle | 'date'
+
+const format = (date: Date | string | number, style: TimestampStyle, timeZone?: string) => style === 'date'
+  ? fmtShortDate(date, { timeZone: timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone })
+  : fmtDate(date, { style, timeZone })
 
 export const PublicationTimestamp = ({
   date,
@@ -9,15 +15,16 @@ export const PublicationTimestamp = ({
   className,
 }: {
   date: Date | string | number
-  style?: PublicationDateStyle
+  /** 'date' leaves the time out, for bylines. */
+  style?: TimestampStyle
   className?: string
 }) => {
-  const [formatted, setFormatted] = useState(() => fmtDate(date, { style, timeZone: 'UTC' }))
+  const [formatted, setFormatted] = useState(() => format(date, style, 'UTC'))
   const parsed = new Date(date)
   const dateTime = Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString()
 
   useEffect(() => {
-    setFormatted(fmtDate(date, { style }))
+    setFormatted(format(date, style))
   }, [date, style])
 
   if (!formatted || !dateTime) return null

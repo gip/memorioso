@@ -2,10 +2,11 @@
 
 import { useState } from 'react'
 import { Check, Share2, Text } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
-// Two share affordances on the authorship badge: the page URL, and (when the
-// publication is plain text, not a formatted article) the Libro text tag.
+// Shares the page URL and, only when the publication is plain text rather than a
+// formatted article, the Libro text tag.
 export function ShareButtons({
   textSnippet,
   className,
@@ -38,26 +39,17 @@ export function ShareButtons({
   }
 
   return (
-    <div className={cn('flex items-center gap-1', className)}>
-      <button
-        type="button"
-        aria-label="Share link"
-        title="Share link"
-        onClick={() => share('url')}
-        className="inline-flex h-6 w-6 items-center justify-center rounded text-zinc-400 transition-colors hover:text-blurple"
-      >
-        {copied === 'url' ? <Check className="h-3.5 w-3.5 text-blurple" /> : <Share2 className="h-3.5 w-3.5" />}
-      </button>
-      <button
-        type="button"
-        aria-label="Share text"
-        title={textSnippet ? 'Share text' : 'Not available for formatted articles'}
-        disabled={!textSnippet}
-        onClick={() => share('text')}
-        className="inline-flex h-6 w-6 items-center justify-center rounded text-zinc-400 transition-colors hover:text-blurple disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:text-zinc-400"
-      >
-        {copied === 'text' ? <Check className="h-3.5 w-3.5 text-blurple" /> : <Text className="h-3.5 w-3.5" />}
-      </button>
+    <div className={cn('flex flex-wrap items-center gap-2', className)}>
+      <Button type="button" variant="outline" className="h-10 text-xs" onClick={() => share('url')}>
+        {copied === 'url' ? <Check /> : <Share2 />}
+        <span aria-live="polite">{copied === 'url' ? 'Link copied' : 'Share'}</span>
+      </Button>
+      {textSnippet && (
+        <Button type="button" variant="outline" className="h-10 text-xs" onClick={() => share('text')}>
+          {copied === 'text' ? <Check /> : <Text />}
+          <span aria-live="polite">{copied === 'text' ? 'Text copied' : 'Share text'}</span>
+        </Button>
+      )}
     </div>
   )
 }

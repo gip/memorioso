@@ -22,13 +22,14 @@ import {
   buildLibroEmbedSnippet,
   buildLibroTextSnippet,
   sanitizeLibroEmbedHtml,
+  sanitizeShortPublicationHtml,
 } from '@/lib/libro/embed'
 import { CopyEmbedButton } from './CopyEmbedButton'
 import { ShareButtons } from './ShareButtons'
 import { FreshPublicationNotice } from './FreshPublicationNotice'
 import { getPublicationKind } from '@/lib/publication-kind'
 import { ArticleProse, ShortProse } from './prose'
-import { READING_MEASURE_CLASS } from './prose-class'
+import { ARTICLE_PROSE_CLASS, READING_MEASURE_CLASS, SHORT_PROSE_CLASS } from './prose-class'
 import { Suspense, type ReactNode } from 'react'
 
 type Authorship = 'human' | 'agent' | 'legacy'
@@ -221,27 +222,27 @@ export const Publication = ({
     (isImportedProof(proof) && proof.manifest.registration.authorship_class === 'agent')
   const authorship: Authorship = isLegacy ? 'legacy' : isAgentAuthored ? 'agent' : 'human'
   const authorHref = `/@${publication.author_handle_libro}`
-  const publicationKind = getPublicationKind(publication)
+  const isShort = getPublicationKind(publication) === 'short'
   const revisionNumber = isV2Publication(publication) ? publication.revision_number : 1
   const manifestId = embedManifest ? manifestElementId(embedManifest.registration.signal_hash) : null
   const embedSnippet = embedManifest ? buildLibroEmbedSnippet(embedManifest) : null
   const textSnippet = embedManifest ? buildLibroTextSnippet(embedManifest) : null
   const shareTextSnippet = embedManifest && isSimpleTextPublication(embedManifest.publication) ? textSnippet : null
-  const presentationContent = embedManifest ? sanitizeLibroEmbedHtml(content) : content
+  const Prose = isShort ? ShortProse : ArticleProse
 
   const publicationBody = bodySlot || (embedManifest && manifestId ? (
     <div
-      className="libro-human-signed publication-prose spectral text-reading text-foreground"
-      data-libro-claim="human-signed"
+      className={`libro-${embedManifest.claim} ${isShort ? SHORT_PROSE_CLASS : ARTICLE_PROSE_CLASS}`}
+      data-libro-claim={embedManifest.claim}
       data-libro-manifest={manifestId}
       data-libro-signal-hash={embedManifest.registration.signal_hash}
-      dangerouslySetInnerHTML={{ __html: presentationContent }}
+      dangerouslySetInnerHTML={{ __html: isShort ? sanitizeShortPublicationHtml(content) : sanitizeLibroEmbedHtml(content) }}
     />
   ) : (
-    <ArticleProse html={presentationContent} />
+    <Prose html={content} />
   ))
 
-  if (publicationKind === 'short') {
+  if (isShort) {
     return (
       <>
         <RightPanePortal>
@@ -264,7 +265,7 @@ export const Publication = ({
             shareTextSnippet={shareTextSnippet}
             compact
           />
-          {bodySlot || <ShortProse html={content} />}
+          {publicationBody}
           <div className="mt-8 border-t border-border pt-5">
             <PublicationByline
               authorHref={authorHref}

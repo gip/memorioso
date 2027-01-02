@@ -1,6 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { LIBRO_PUBLICATION_SCHEMA_V3 } from '@libro/core'
+import {
+  canonicalPublicationSignal,
+  extractReadableText,
+  hashPublicationSignal,
+  LIBRO_PUBLICATION_SCHEMA_V3,
+  manifestElementId,
+  parseLibroPublicationV3,
+  type LibroEmbedManifestV1,
+} from '@libro/core'
+import vectors from '@/libro/core/fixtures/publication-v2-vectors.json'
 import type { PublicationRecord } from '@/lib/db/objects'
 
 const mocks = vi.hoisted(() => ({
@@ -70,6 +79,69 @@ describe('article order', () => {
     expect(html).toContain('Legacy signature')
     expect(html).not.toContain('Signed by a human')
     expect(html).not.toContain('/article/48/proof')
+  })
+})
+
+describe('short verification', () => {
+  const publication = parseLibroPublicationV3({
+    ...vectors[0].publication,
+    publication_title: '',
+    publication_content: { html: '<p>Hello <strong>world</strong>!</p><p>Next line</p>' },
+  })
+  const record = { ...publication, version: '3' }
+  const signalHash = hashPublicationSignal(canonicalPublicationSignal(publication))
+  const manifest: LibroEmbedManifestV1 = {
+    schema: 'libro-embed-v1',
+    claim: 'human-signed',
+    publication,
+    registration: {
+      chain_id: 480,
+      registry_address: publication.publication_registry,
+      signal_hash: signalHash,
+      handle_hash: publication.author_handle_hash_libro,
+      authorship_class: 'human',
+      transaction_hash: `0x${'ab'.repeat(32)}`,
+    },
+  }
+
+  it('links exactly the sanitized short body to its inline manifest for the extension', () => {
+    const html = renderToStaticMarkup(<Publication publication={record} embedManifest={manifest} />)
+    const id = manifestElementId(signalHash)
+    const blocks = [...html.matchAll(/<div class="libro-human-signed[^"]*"([^>]*)>([\s\S]*?)<\/div>/g)]
+    expect(blocks).toHaveLength(1)
+    const [, attributes, body] = blocks[0]
+    expect(attributes).toContain('data-libro-claim="human-signed"')
+    expect(attributes).toContain(`data-libro-manifest="${id}"`)
+    expect(attributes).toContain(`data-libro-signal-hash="${signalHash}"`)
+    expect(html).toContain(`<script id="${id}" type="application/libro+json">`)
+    expect(body).toContain('<p>Hello world!</p><p>Next line</p>')
+    expect(extractReadableText(body)).toBe(extractReadableText(publication.publication_content.html))
+  })
+
+  it('keeps agent signatures out of the human verifier', () => {
+    const agent = parseLibroPublicationV3({ ...vectors[2].publication, publication_title: '' })
+    const agentManifest: LibroEmbedManifestV1 = {
+      ...manifest,
+      claim: 'human-authorized-agent',
+      publication: agent,
+      registration: {
+        ...manifest.registration,
+        signal_hash: hashPublicationSignal(canonicalPublicationSignal(agent)),
+        handle_hash: agent.author_handle_hash_libro,
+        authorship_class: 'agent',
+      },
+    }
+    const html = renderToStaticMarkup(
+      <Publication publication={{ ...agent, version: '3' }} embedManifest={agentManifest} />
+    )
+    expect(html).toContain('data-libro-claim="human-authorized-agent"')
+    expect(html).not.toContain('libro-human-signed')
+  })
+
+  it('leaves a short without a manifest unmarked', () => {
+    const html = renderToStaticMarkup(<Publication publication={record} />)
+    expect(html).not.toContain('libro-human-signed')
+    expect(html).not.toContain('application/libro+json')
   })
 })
 
